@@ -21,6 +21,8 @@ println(cost)
 
 `Model.costOf(usage)` selects the rates from what the API reported for that request: fast mode (`usage.speed`), prompt length for models priced in tiers (e.g. Claude Haiku 5.5 above 100,000 prompt tokens), US data residency (`usage.inferenceGeo`, 1.1x) and batch processing (`usage.serviceTier`, 0.5x). These are attributes of a single request and are not preserved when `Usage` instances are summed, so always price each response first and aggregate the resulting `Cost`. This is also why `Usage` itself cannot be summed. Multiplying `Rates * Usage` directly applies those rates as they are.
 
+If the usage reports fast mode and the model has no fast mode rates, `costOf` throws an `IllegalArgumentException` instead of under-reporting the cost with the standard rates. This applies to usage recorded on models which no longer offer fast mode (e.g. Claude Opus 4.8) — price it with a `Model` copy whose `AnthropicPricing` specifies the `fastRates` you were charged.
+
 Rates and amounts are separate types: a `Model` carries `Rates` (price per token, price per web search request), and `Rates * Usage` gives a `Cost` (the amount billed). Only `Cost` can be summed and has a `total`.
 
 For a model that isn't predefined as a constant in `Model.Companion`, construct a `Model(...)` instance directly with its id, context window, and pricing, and use it the same way.

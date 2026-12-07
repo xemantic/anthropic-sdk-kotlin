@@ -62,7 +62,9 @@ data class AnthropicPricing(
     val longContextRates: LongContextRates? = null,
     /**
      * The rates applied instead of [standardRates] to requests served
-     * in fast mode, if the model supports it.
+     * in fast mode, if the model supports it. If they are not specified,
+     * [costOf] fails for a usage reporting fast mode, instead of
+     * under-reporting the cost with the [standardRates].
      */
     val fastRates: Rates? = null
 ) : Pricing {
@@ -78,9 +80,15 @@ data class AnthropicPricing(
         val rates: Rates
     )
 
+    /**
+     * @throws IllegalArgumentException if the [usage] reports fast mode and there are no [fastRates].
+     */
     override fun costOf(usage: Usage): Cost {
         var rates = when {
-            usage.speed == Speed.Fast && fastRates != null -> fastRates
+            usage.speed == Speed.Fast -> requireNotNull(fastRates) {
+                "The usage reports fast mode, but this pricing has no fastRates, " +
+                        "so the cost would be under-reported with the standardRates"
+            }
             longContextRates != null
                     && usage.promptTokens > longContextRates.aboveTokens -> longContextRates.rates
             else -> standardRates

@@ -164,15 +164,19 @@ class Rates private constructor(
 operator fun Usage.times(rates: Rates): Cost = rates * this
 
 /**
- * Tokens written to the 5-minute cache. If the API did not report
- * the breakdown by cache duration, all the cache writes are counted here,
- * as 5 minutes is the default cache duration.
+ * Tokens written to the 5-minute cache. The cache writes which are not covered
+ * by the breakdown by cache duration, e.g. when the API did not report it,
+ * are counted here as well, as 5 minutes is the default cache duration.
  */
 internal val Usage.cache5mCreationInputTokens: Int
-    get() = if (cacheCreation != null) {
-        cacheCreation.ephemeral5mInputTokens ?: 0
-    } else {
-        cacheCreationInputTokens ?: 0
+    get() {
+        val total = cacheCreationInputTokens ?: 0
+        val breakdown5m = cacheCreation?.ephemeral5mInputTokens ?: 0
+        // The breakdown might not add up to the total, e.g. it can be missing,
+        // empty, or reported earlier than the final total in a streamed response.
+        // Cache writes not covered by the breakdown are counted as 5-minute ones.
+        val notCovered = (total - breakdown5m - cache1hCreationInputTokens).coerceAtLeast(0)
+        return breakdown5m + notCovered
     }
 
 internal val Usage.cache1hCreationInputTokens: Int

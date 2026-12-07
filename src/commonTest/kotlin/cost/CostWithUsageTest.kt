@@ -1,5 +1,5 @@
 /*
- * Copyright 2025-2026 Xemantic contributors
+ * Copyright 2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -100,6 +100,29 @@ class CostWithUsageTest {
         counts should {
             have(cache5mCreationInputTokens == 700L)
             have(cache1hCreationInputTokens == 0L)
+        }
+    }
+
+    @Test
+    fun `should count cache writes not covered by cache duration breakdown as 5m`() {
+        // given
+        val usage = Usage {
+            inputTokens = 100
+            outputTokens = 50
+            cacheCreationInputTokens = 5000
+            cacheCreation = CacheCreation {
+                ephemeral5mInputTokens = 1000
+                ephemeral1hInputTokens = 1000
+            }
+        }
+
+        // when
+        val counts = usage.toCounts()
+
+        // then
+        counts should {
+            have(cache5mCreationInputTokens == 4000L)
+            have(cache1hCreationInputTokens == 1000L)
         }
     }
 

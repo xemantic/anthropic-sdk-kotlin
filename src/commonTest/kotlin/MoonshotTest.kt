@@ -42,8 +42,8 @@ class MoonshotTest {
         baseUrl = env["MOONSHOT_API_BASE_URL"]
         defaultModel = env["MOONSHOT_DEFAULT_MODEL"]
         apiKey = env["MOONSHOT_API_KEY"]
-        useXApiKeyHeader = false
-        useAuthorizationBearerHeader = true
+        // the version implemented by API-compatible providers
+        anthropicVersion = LEGACY_ANTHROPIC_VERSION
         block()
     }
 

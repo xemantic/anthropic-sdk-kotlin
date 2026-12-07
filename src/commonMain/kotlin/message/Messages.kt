@@ -91,10 +91,31 @@ data class MessageRequest(
         var stream: Boolean? = null
             internal set
         var system: List<System>? = null
+        /**
+         * Sampling parameter, rejected with HTTP 400 by the Anthropic API since
+         * the version `2026-10-21`, which is the default. It can be used only with
+         * [com.xemantic.ai.anthropic.Anthropic.Config.anthropicVersion] set to
+         * [com.xemantic.ai.anthropic.LEGACY_ANTHROPIC_VERSION], e.g. when calling
+         * an API-compatible provider.
+         */
         var temperature: Double? = null
         var toolChoice: ToolChoice? = null
         var tools: List<Tool> = emptyList()
+        /**
+         * Sampling parameter, rejected with HTTP 400 by the Anthropic API since
+         * the version `2026-10-21`, which is the default. It can be used only with
+         * [com.xemantic.ai.anthropic.Anthropic.Config.anthropicVersion] set to
+         * [com.xemantic.ai.anthropic.LEGACY_ANTHROPIC_VERSION], e.g. when calling
+         * an API-compatible provider.
+         */
         var topK: Int? = null
+        /**
+         * Sampling parameter, rejected with HTTP 400 by the Anthropic API since
+         * the version `2026-10-21`, which is the default. It can be used only with
+         * [com.xemantic.ai.anthropic.Anthropic.Config.anthropicVersion] set to
+         * [com.xemantic.ai.anthropic.LEGACY_ANTHROPIC_VERSION], e.g. when calling
+         * an API-compatible provider.
+         */
         var topP: Double? = null
         var thinking: ThinkingConfig? = null
 

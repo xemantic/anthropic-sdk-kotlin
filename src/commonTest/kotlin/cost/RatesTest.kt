@@ -180,6 +180,61 @@ class RatesTest {
     }
 
     @Test
+    fun `should charge cache writes not covered by cache duration breakdown at 5m rate`() {
+        // given
+        val rates = Rates {
+            inputTokens = Money("0.001")
+            outputTokens = Money("0.002")
+        }
+        val usage = Usage {
+            inputTokens = 0
+            outputTokens = 0
+            // e.g. the total updated by the message_delta of a streamed response
+            cacheCreationInputTokens = 5000
+            cacheCreation = CacheCreation {
+                ephemeral5mInputTokens = 1000
+                ephemeral1hInputTokens = 1000
+            }
+        }
+
+        // when
+        val cost = rates * usage
+
+        // then
+        cost should {
+            have(cache5mCreationInputTokens == Money("5")) // (1000 + 3000 not covered) x 0.00125
+            have(cache1hCreationInputTokens == Money("2"))
+        }
+    }
+
+    @Test
+    fun `should charge cache writes by cache duration breakdown when it exceeds the total`() {
+        // given
+        val rates = Rates {
+            inputTokens = Money("0.001")
+            outputTokens = Money("0.002")
+        }
+        val usage = Usage {
+            inputTokens = 0
+            outputTokens = 0
+            cacheCreationInputTokens = 1000
+            cacheCreation = CacheCreation {
+                ephemeral5mInputTokens = 1000
+                ephemeral1hInputTokens = 1000
+            }
+        }
+
+        // when
+        val cost = rates * usage
+
+        // then
+        cost should {
+            have(cache5mCreationInputTokens == Money("1.25"))
+            have(cache1hCreationInputTokens == Money("2"))
+        }
+    }
+
+    @Test
     fun `Usage times Rates should equal Rates times Usage`() {
         // given
         val rates = Rates {

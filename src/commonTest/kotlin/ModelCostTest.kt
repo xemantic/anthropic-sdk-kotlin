@@ -22,9 +22,11 @@ import com.xemantic.ai.anthropic.usage.Speed
 import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.ai.money.Money
 import com.xemantic.ai.money.ZERO
+import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.should
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 
 class ModelCostTest {
 
@@ -111,7 +113,7 @@ class ModelCostTest {
     }
 
     @Test
-    fun `should price fast mode usage with standard rates if model has no fast rates`() {
+    fun `should fail to price fast mode usage if model has no fast rates`() {
         // given
         val usage = Usage {
             inputTokens = 1000000
@@ -120,13 +122,15 @@ class ModelCostTest {
         }
 
         // when
-        val cost = Model.CLAUDE_SONNET_5_5.costOf(usage)
+        val exception = assertFailsWith<IllegalArgumentException> {
+            Model.CLAUDE_SONNET_5_5.costOf(usage)
+        }
 
         // then
-        cost should {
-            have(inputTokens == Money("2"))
-            have(outputTokens == Money("10"))
-        }
+        assert(
+            exception.message == "The usage reports fast mode, but this pricing has no fastRates, " +
+                    "so the cost would be under-reported with the standardRates"
+        )
     }
 
     @Test

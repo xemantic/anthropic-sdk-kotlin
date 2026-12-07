@@ -28,6 +28,7 @@ import com.xemantic.ai.money.ZERO
 import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
+import com.xemantic.kotlin.test.isBrowserPlatform
 import com.xemantic.kotlin.test.should
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
@@ -69,9 +70,35 @@ class AnthropicTest {
     }
 
     @Test
+    fun `should receive an introduction from the default model`() = runTest {
+        // given
+        // not testAnthropic(), as the model which is default for the SDK users is under test
+        val anthropic = Anthropic {
+            directBrowserAccess = isBrowserPlatform
+        }
+
+        // when
+        val response = anthropic.messages.create {
+            +"Hello World! What's your name?"
+            maxTokens = 2048
+        }
+
+        // then
+        response should {
+            have(role == Role.ASSISTANT)
+            have(Model.DEFAULT.id in model)
+            have(stopReason == StopReason.END_TURN)
+            have(content.filterIsInstance<Text>().any { "Claude" in it.text })
+        }
+    }
+
+    @Test
     fun `should use topK and temperature`() = runTest {
         // given
-        val anthropic = testAnthropic()
+        val anthropic = testAnthropic {
+            // sampling parameters are rejected by the default API version
+            anthropicVersion = LEGACY_ANTHROPIC_VERSION
+        }
 
         // when
         val response = anthropic.messages.create {
@@ -102,7 +129,10 @@ class AnthropicTest {
     @Test
     fun `should use topK and topP`() = runTest {
         // given
-        val anthropic = testAnthropic()
+        val anthropic = testAnthropic {
+            // sampling parameters are rejected by the default API version
+            anthropicVersion = LEGACY_ANTHROPIC_VERSION
+        }
 
         // when
         val response = anthropic.messages.create {
@@ -312,7 +342,6 @@ class AnthropicTest {
                 respondMessage()
             }) {
                 defaultRequest {
-                    header("Authorization", "Bearer custom-token")
                     header("X-Custom-Header", "custom-value")
                 }
             }
@@ -323,9 +352,240 @@ class AnthropicTest {
 
         // then
         capturedHeaders should {
-            have(get("x-api-key") == listOf("test-api-key"))
-            have(get("Authorization") == listOf("Bearer custom-token"))
+            have(get("Authorization") == listOf("Bearer test-api-key"))
+            have(get("x-api-key") == null)
             have(get("X-Custom-Header") == listOf("custom-value"))
+        }
+    }
+
+    @Test
+    fun `should not replace headers set by provided HttpClient`() = runTest {
+        // given
+        val capturedHeaders = mutableMapOf<String, List<String>>()
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            httpClient = HttpClient(MockEngine { request ->
+                request.headers.entries().forEach { [key, values] ->
+                    capturedHeaders[key] = values
+                }
+                respondMessage()
+            }) {
+                defaultRequest {
+                    header("Authorization", "Bearer custom-token")
+                    header("anthropic-version", "custom-version")
+                }
+            }
+        }
+
+        // when
+        anthropic.messages.create { +"Hi" }
+
+        // then
+        capturedHeaders should {
+            have(get("Authorization") == listOf("Bearer custom-token"))
+            have(get("anthropic-version") == listOf("custom-version"))
+        }
+    }
+
+    @Test
+    fun `should send API key only in x-api-key header set by provided HttpClient`() = runTest {
+        // given
+        val capturedHeaders = mutableMapOf<String, List<String>>()
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            useAuthorizationBearerHeader = false
+            httpClient = HttpClient(MockEngine { request ->
+                request.headers.entries().forEach { [key, values] ->
+                    capturedHeaders[key] = values
+                }
+                respondMessage()
+            }) {
+                defaultRequest {
+                    header("x-api-key", "test-api-key")
+                }
+            }
+        }
+
+        // when
+        anthropic.messages.create { +"Hi" }
+
+        // then
+        capturedHeaders should {
+            have(get("x-api-key") == listOf("test-api-key"))
+            have(get("Authorization") == null)
+        }
+    }
+
+    private fun MockRequestHandleScope.respondOverloaded() = respond(
+        content = /* language=json */ """
+            {
+              "type": "error",
+              "error": {"type": "overloaded_error", "message": "Overloaded"}
+            }
+        """.trimIndent(),
+        status = HttpStatusCode.ServiceUnavailable,
+        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+    )
+
+    @Test
+    fun `should use retry policy of provided HttpClient`() = runTest {
+        // given
+        var requestCount = 0
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            httpClient = HttpClient(MockEngine {
+                requestCount++
+                respondOverloaded()
+            }) {
+                install(HttpRequestRetry) {
+                    noRetry()
+                }
+            }
+        }
+
+        // when
+        val exception = assertFailsWith<AnthropicApiException> {
+            anthropic.messages.create { +"Hi" }
+        }
+
+        // then
+        assert(requestCount == 1)
+        exception should {
+            have(httpStatusCode == HttpStatusCode.ServiceUnavailable)
+            have(error.type == "overloaded_error")
+        }
+    }
+
+    @Test
+    fun `should retry server errors when provided HttpClient has no retry policy`() = runTest {
+        // given
+        var requestCount = 0
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            httpClient = HttpClient(MockEngine {
+                if (++requestCount == 1) respondOverloaded() else respondMessage()
+            })
+        }
+
+        // when
+        val response = anthropic.messages.create { +"Hi" }
+
+        // then
+        assert(requestCount == 2)
+        assert(response.role == Role.ASSISTANT)
+    }
+
+    @Test
+    fun `should fail to install Anthropic in HttpClient when API key is not available`() {
+        if (envApiKey != null) return // the key from the environment would be used
+        // given
+        val config = Anthropic.Config()
+
+        // when
+        val exception = assertFailsWith<AnthropicConfigException> {
+            HttpClient(MockEngine { respondMessage() }) {
+                installAnthropic(config)
+            }
+        }
+
+        // then
+        assert(exception.message == missingApiKeyMessage)
+    }
+
+    @Test
+    fun `should not be affected by Config changes after installing Anthropic in HttpClient`() = runTest {
+        // given
+        var apiKeyHeader: String? = null
+        val config = Anthropic.Config().apply {
+            apiKey = "test-api-key"
+        }
+        val client = HttpClient(MockEngine { request ->
+            apiKeyHeader = request.headers["Authorization"]
+            respondMessage()
+        }) {
+            installAnthropic(config)
+        }
+        config.apiKey = "changed-api-key"
+
+        // when
+        client.post("https://api.example.com/v1/messages")
+
+        // then
+        assert(apiKeyHeader == "Bearer test-api-key")
+    }
+
+    @Test
+    fun `should default maxTokens to max output of the default model`() {
+        // given
+        val config = Anthropic.Config()
+
+        // when
+        val maxTokens = config.defaultMaxTokens
+
+        // then
+        assert(maxTokens == Model.DEFAULT.maxOutput)
+    }
+
+    @Test
+    fun `should not derive default maxTokens from the default model when model is specified by id`() {
+        // given
+        val config = Anthropic.Config()
+
+        // when
+        config.defaultModel = "some-model-of-another-provider"
+
+        // then
+        assert(config.defaultMaxTokens == UNKNOWN_MODEL_DEFAULT_MAX_TOKENS)
+    }
+
+    @Test
+    fun `should use default maxTokens specified explicitly`() {
+        // given
+        val config = Anthropic.Config()
+
+        // when
+        config.defaultMaxTokens = 32000
+        config.defaultModel = "some-model-of-another-provider"
+
+        // then
+        assert(config.defaultMaxTokens == 32000)
+    }
+
+    @Test
+    fun `should use max output of the Model set as default`() {
+        // given
+        val config = Anthropic.Config()
+
+        // when
+        config.defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
+
+        // then
+        config should {
+            have(defaultModel == "claude-haiku-4-5-20251001")
+            have(defaultMaxTokens == 64000)
+        }
+    }
+
+    @Test
+    fun `should expose resolved configuration`() {
+        // given
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            baseUrl = "https://api.example.com/anthropic"
+            +Anthropic.Beta.WEB_SEARCH_2025_03_05
+            +Anthropic.Beta.WEB_FETCH_2025_09_10
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
+            httpClient = HttpClient(MockEngine { respondMessage() })
+        }
+
+        // then
+        anthropic should {
+            have(apiKey == "test-api-key")
+            have(baseUrl == "https://api.example.com/anthropic")
+            have(anthropicVersion == DEFAULT_ANTHROPIC_VERSION)
+            have(anthropicBeta == "web-search-2025-03-05,web-fetch-2025-09-10")
+            have(defaultModel == "claude-haiku-4-5-20251001")
+            have(defaultMaxTokens == 64000)
         }
     }
 
@@ -357,7 +617,7 @@ class AnthropicTest {
         val anthropic = Anthropic {
             apiKey = null
             httpClient = HttpClient(MockEngine { request ->
-                apiKeyHeader = request.headers["x-api-key"]
+                apiKeyHeader = request.headers["Authorization"]
                 respondMessage()
             })
         }
@@ -367,7 +627,7 @@ class AnthropicTest {
 
         // then
         assert(apiKeyHeader != null)
-        assert(apiKeyHeader == envApiKey)
+        assert(apiKeyHeader == "Bearer $envApiKey")
     }
 
     private suspend fun captureMessagesRequestUrl(
@@ -410,6 +670,18 @@ class AnthropicTest {
 
         // then
         assert(url == "https://api.example.com/anthropic/v1/messages")
+    }
+
+    @Test
+    fun `should preserve baseUrl query parameters when composing the messages endpoint URL`() = runTest {
+        // given
+        val baseUrl = "https://gateway.example.com/anthropic?api-version=2"
+
+        // when
+        val url = captureMessagesRequestUrl(baseUrl)
+
+        // then
+        assert(url == "https://gateway.example.com/anthropic/v1/messages?api-version=2")
     }
 
     @Test
