@@ -45,7 +45,7 @@ sealed interface Event {
         @Serializable
         data class Delta(
             @SerialName("stop_reason")
-            val stopReason: StopReason,
+            val stopReason: StopReason?,
             @SerialName("stop_sequence")
             val stopSequence: String?,
             @SerialName("stop_details")

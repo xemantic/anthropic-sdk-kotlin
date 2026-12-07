@@ -72,7 +72,7 @@ class MessageResponseTest {
             have(role == Role.ASSISTANT)
             have(model == "claude-sonnet-4-5-20250929")
             have(content.size == 1)
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             have(stopSequence == null)
             have(
                 usage == Usage {
@@ -102,7 +102,7 @@ class MessageResponseTest {
                 Text("bar")
             ),
             model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 419
@@ -123,7 +123,7 @@ class MessageResponseTest {
                 Text("buzz")
             ),
             model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 419
@@ -149,7 +149,7 @@ class MessageResponseTest {
                 }
             ),
             model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 419
@@ -174,7 +174,7 @@ class MessageResponseTest {
                 }
             ),
             model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 419
@@ -209,7 +209,7 @@ class MessageResponseTest {
                 }
             ),
             model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 419
@@ -231,7 +231,7 @@ class MessageResponseTest {
                 Text("bar")
             ),
             model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 419
@@ -264,7 +264,7 @@ class MessageResponseTest {
                 }
             ),
             model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 419
@@ -287,7 +287,7 @@ class MessageResponseTest {
                 Text("bar")
             ),
             model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 419
@@ -329,7 +329,7 @@ class MessageResponseTest {
         // then
         response should {
             be<MessageResponse>()
-            have(stopReason == StopReason.PAUSE_TURN)
+            have(stopReason == StopReason.PauseTurn)
             have(stopDetails == null)
         }
     }
@@ -364,7 +364,7 @@ class MessageResponseTest {
         // then
         response should {
             be<MessageResponse>()
-            have(stopReason == StopReason.REFUSAL)
+            have(stopReason == StopReason.Refusal)
             have(content.isEmpty())
             stopDetails!! should {
                 have(type == "refusal")
@@ -402,7 +402,7 @@ class MessageResponseTest {
         // then
         response should {
             be<MessageResponse>()
-            have(stopReason == StopReason.REFUSAL)
+            have(stopReason == StopReason.Refusal)
             stopDetails!! should {
                 have(type == "refusal")
                 have(category == null)
@@ -441,9 +441,51 @@ class MessageResponseTest {
         // then
         response should {
             be<MessageResponse>()
-            have(stopReason == StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED)
+            have(stopReason == StopReason.ModelContextWindowExceeded)
             have(stopDetails == null)
         }
+    }
+
+    @Test
+    fun `should deserialize unknown stop reason`() {
+        // given
+        val jsonResponse = """
+            {
+              "id": "msg_01UnknownStopReason",
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-5-20250929",
+              "content": [],
+              "stop_reason": "compaction",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 20
+              }
+            }
+        """
+
+        // when
+        val response = anthropicJson.decodeFromString<Response>(jsonResponse)
+
+        // then
+        response should {
+            be<MessageResponse>()
+            have(stopReason == StopReason.Unknown("compaction"))
+            have(stopReason!!.value == "compaction")
+        }
+    }
+
+    @Test
+    fun `should serialize unknown stop reason as its API value`() {
+        // given
+        val stopReason: StopReason = StopReason.Unknown("compaction")
+
+        // when
+        val json = anthropicJson.encodeToString(stopReason)
+
+        // then
+        assert(json == "\"compaction\"")
     }
 
     @Test
@@ -454,7 +496,7 @@ class MessageResponseTest {
             id = "msg_01Refusal",
             role = Role.ASSISTANT,
             content = emptyList(),
-            stopReason = StopReason.REFUSAL,
+            stopReason = StopReason.Refusal,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 100
@@ -518,7 +560,7 @@ class MessageResponseTest {
                     )
                 }
             ),
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 512

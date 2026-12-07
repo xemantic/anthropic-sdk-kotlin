@@ -44,7 +44,7 @@ class JvmImageTest {
 
         // then
         response should {
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()

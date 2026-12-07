@@ -29,12 +29,18 @@ import com.xemantic.ai.money.Money
 import com.xemantic.ai.money.ZERO
 import com.xemantic.kotlin.test.*
 import io.ktor.client.*
+import io.ktor.client.engine.*
 import io.ktor.client.engine.mock.*
 import io.ktor.client.plugins.*
+import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
+import io.ktor.client.plugins.sse.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.http.content.*
+import io.ktor.serialization.kotlinx.json.*
+import io.ktor.utils.io.*
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -55,7 +61,7 @@ class AnthropicTest {
         response should {
             have(role == Role.ASSISTANT)
             have("claude" in model)
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -87,7 +93,7 @@ class AnthropicTest {
         response should {
             have(role == Role.ASSISTANT)
             have(Model.DEFAULT.id in model)
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.filterIsInstance<Text>().any { "Claude" in it.text })
         }
     }
@@ -112,7 +118,7 @@ class AnthropicTest {
         response should {
             have(role == Role.ASSISTANT)
             have("claude" in model)
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -146,7 +152,7 @@ class AnthropicTest {
         response should {
             have(role == Role.ASSISTANT)
             have("claude" in model)
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -177,7 +183,7 @@ class AnthropicTest {
         response should {
             have(role == Role.ASSISTANT)
             have(model == haiku.id)
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             have(stopSequence == null)
             usage should {
@@ -269,7 +275,7 @@ class AnthropicTest {
         response should {
             have(role == Role.ASSISTANT)
             have(model == "claude-haiku-4-5-20251001")
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -554,6 +560,52 @@ class AnthropicTest {
     }
 
     @Test
+    fun `should send explicit default maxTokens when the request changes the model with a Model`() = runTest {
+        // given
+        val haiku = Model.CLAUDE_HAIKU_4_5_20251001
+
+        // when
+        val maxTokens = captureMaxTokens(
+            config = { defaultMaxTokens = 1000 },
+            request = { model(haiku) }
+        )
+
+        // then
+        assert(maxTokens == 1000)
+    }
+
+    @Test
+    fun `should send max output of the Model specified in the request`() = runTest {
+        // given
+        val customModel = Model.CLAUDE_HAIKU_4_5_20251001.copy(maxOutput = 4242)
+
+        // when
+        val maxTokens = captureMaxTokens(
+            request = { model(customModel) }
+        )
+
+        // then
+        assert(maxTokens == 4242)
+    }
+
+    @Test
+    fun `should send maxTokens specified by the request before the Model`() = runTest {
+        // given
+        val haiku = Model.CLAUDE_HAIKU_4_5_20251001
+
+        // when
+        val maxTokens = captureMaxTokens(
+            request = {
+                maxTokens = 42
+                model(haiku)
+            }
+        )
+
+        // then
+        assert(maxTokens == 42)
+    }
+
+    @Test
     fun `should send maxTokens specified by the request`() = runTest {
         // given
         val haiku = Model.CLAUDE_HAIKU_4_5_20251001
@@ -672,6 +724,130 @@ class AnthropicTest {
         assert("Authorization" in log)
         assert("x-api-key" in log)
         assert("test-api-key" !in log)
+    }
+
+    @Test
+    fun `should not log the API key with Logging of provided HttpClient`() = runTest {
+        // given
+        val logs = mutableListOf<String>()
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            // the logLevel is not set
+            httpClient = HttpClient(MockEngine { respondMessage() }) {
+                install(Logging) {
+                    level = LogLevel.HEADERS
+                    logger = object : Logger {
+                        override fun log(message: String) {
+                            logs += message
+                        }
+                    }
+                }
+            }
+        }
+
+        // when
+        anthropic.messages.create { +"Hi" }
+
+        // then
+        val log = logs.joinToString("\n")
+        assert("Authorization" in log)
+        assert("test-api-key" !in log)
+    }
+
+    @Test
+    fun `should throw AnthropicApiException when provided HttpClient expects success`() = runTest {
+        // given
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            httpClient = HttpClient(SseCapableMockEngine {
+                respond(
+                    content = /* language=json */ """
+                        {
+                          "type": "error",
+                          "error": {"type": "invalid_request_error", "message": "Invalid"}
+                        }
+                    """.trimIndent(),
+                    status = HttpStatusCode.BadRequest,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                )
+            }) {
+                expectSuccess = true
+            }
+        }
+
+        // when
+        val createException = assertFailsWith<AnthropicApiException> {
+            anthropic.messages.create { +"Hi" }
+        }
+        val streamException = assertFailsWith<AnthropicApiException> {
+            anthropic.messages.stream { +"Hi" }.collect()
+        }
+
+        // then
+        createException should {
+            have(httpStatusCode == HttpStatusCode.BadRequest)
+            have(error.type == "invalid_request_error")
+        }
+        streamException should {
+            have(httpStatusCode == HttpStatusCode.BadRequest)
+            have(error.type == "invalid_request_error")
+        }
+    }
+
+    @Test
+    fun `should throw AnthropicApiException when stream fails with server error`() = runTest {
+        // given
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            httpClient = HttpClient(SseCapableMockEngine { respondOverloaded() }) {
+                install(HttpRequestRetry) {
+                    noRetry()
+                }
+            }
+        }
+
+        // when
+        val exception = assertFailsWith<AnthropicApiException> {
+            anthropic.messages.stream { +"Hi" }.collect()
+        }
+
+        // then
+        exception should {
+            have(httpStatusCode == HttpStatusCode.ServiceUnavailable)
+            have(error.type == "overloaded_error")
+        }
+    }
+
+    @Test
+    fun `should use Anthropic JSON format when provided HttpClient installs ContentNegotiation`() = runTest {
+        // given
+        var requestBody: String? = null
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            httpClient = HttpClient(MockEngine { request ->
+                requestBody = (request.body as TextContent).text
+                respond(
+                    // a key unknown to the SDK, rejected by the default Json
+                    content = mockMessageResponse.replace("\"type\": \"message\",", "\"type\": \"message\", \"future\": 1,"),
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                )
+            }) {
+                install(ContentNegotiation) {
+                    json() // encodes nulls and skips defaults, unlike the anthropicJson
+                }
+            }
+        }
+
+        // when
+        val response = anthropic.messages.create { +"Hi" }
+
+        // then
+        assert(response.text == "Hello!")
+        requestBody!! should {
+            have("null" !in this)
+            have("\"type\":\"text\"" in this)
+        }
     }
 
     private fun MockRequestHandleScope.respondOverloaded() = respond(
@@ -807,6 +983,19 @@ class AnthropicTest {
 
         // then
         assert(config.defaultMaxTokens == 32000)
+    }
+
+    @Test
+    fun `should retain default maxTokens specified explicitly when a Model is set as default`() {
+        // given
+        val config = Anthropic.Config()
+
+        // when
+        config.defaultMaxTokens = 1000
+        config.defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
+
+        // then
+        assert(config.defaultMaxTokens == 1000)
     }
 
     @Test
@@ -956,5 +1145,25 @@ class AnthropicTest {
         // then
         assert(url == "https://api.example.com/anthropic/v1/messages")
     }
+
+}
+
+/**
+ * The [MockEngine] does not declare the [SSECapability],
+ * so it fails every request of `messages.stream` before responding.
+ * This engine is enough to respond with an error to such a request.
+ */
+private class SseCapableMockEngine(
+    private val handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData
+) : HttpClientEngineBase("sse-capable-mock") {
+
+    override val config = HttpClientEngineConfig()
+
+    override val supportedCapabilities: Set<HttpClientEngineCapability<*>> = setOf(SSECapability)
+
+    @InternalAPI
+    override suspend fun execute(
+        data: HttpRequestData
+    ): HttpResponseData = MockRequestHandleScope(callContext()).handler(data)
 
 }

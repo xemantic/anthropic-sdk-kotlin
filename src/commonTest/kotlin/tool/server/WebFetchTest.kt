@@ -56,8 +56,8 @@ class WebFetchTest {
 
         // then
         response should {
-            // Web fetch is handled server-side, so we get END_TURN with a text response
-            have(stopReason == StopReason.END_TURN)
+            // Web fetch is handled server-side, so we get EndTurn with a text response
+            have(stopReason == StopReason.EndTurn)
             content should {
                 have(size == 3)
             }

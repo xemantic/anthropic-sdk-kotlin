@@ -131,7 +131,7 @@ suspend fun getWeatherReport(): String {
     }
     conversation += response1
 
-    println(response1.stopReason) // StopReason.TOOL_USE
+    println(response1.stopReason) // StopReason.ToolUse
 
     // Step 2: Execute the tool and get results
     conversation += response1.useTools(toolbox)
@@ -691,10 +691,10 @@ suspend fun multiCityWeather(): String {
         }
         conversation += response
 
-        if (response.stopReason == StopReason.TOOL_USE) {
+        if (response.stopReason == StopReason.ToolUse) {
             conversation += response.useTools(toolbox)
         }
-    } while (response.stopReason == StopReason.TOOL_USE)
+    } while (response.stopReason == StopReason.ToolUse)
 
     val finalResponse = conversation.last() as MessageResponse
     return finalResponse.text!!

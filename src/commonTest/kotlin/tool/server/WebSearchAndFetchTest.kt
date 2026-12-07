@@ -62,8 +62,8 @@ class WebSearchAndFetchTest {
 
         // then
         response should {
-            // Both tools are handled server-side, so we get END_TURN with results
-            have(stopReason == StopReason.END_TURN)
+            // Both tools are handled server-side, so we get EndTurn with results
+            have(stopReason == StopReason.EndTurn)
 
             // Verify WebSearch was used
             val searchToolUses = content.filterIsInstance<WebSearchServerToolUse>()
@@ -125,7 +125,7 @@ class WebSearchAndFetchTest {
 
         // then - Verify search response
         searchResponse should {
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
 
             val searchToolUses = content.filterIsInstance<WebSearchServerToolUse>()
             searchToolUses should {
@@ -155,7 +155,7 @@ class WebSearchAndFetchTest {
 
         // then - Verify fetch response
         fetchResponse should {
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
 
             val fetchToolUses = content.filterIsInstance<WebFetchServerToolUse>()
             fetchToolUses should {

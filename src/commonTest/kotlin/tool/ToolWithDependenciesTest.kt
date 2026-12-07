@@ -77,7 +77,7 @@ class ToolWithDependenciesTest {
 
         // then
         response should {
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             toolUse should {
                 have(name == "query_database")
             }

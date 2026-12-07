@@ -40,7 +40,7 @@ class CostReportTest {
                 Text("bar")
             ),
             model = model.id,
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 1000

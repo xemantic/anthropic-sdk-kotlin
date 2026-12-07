@@ -25,7 +25,6 @@ import com.xemantic.ai.anthropic.message.MessageRequest
 import com.xemantic.ai.anthropic.message.MessageResponse
 import com.xemantic.ai.anthropic.tool.Tool
 import io.ktor.client.*
-import io.ktor.client.call.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
@@ -139,6 +138,9 @@ class Anthropic internal constructor(
          * A request which changes the model without specifying `maxTokens`,
          * uses the value set here explicitly, and otherwise the max output
          * resolved in the same way for the model of this request.
+         *
+         * The value set explicitly is retained when the [defaultModel] changes,
+         * no matter if it is specified by an id or as a [Model].
          */
         var defaultMaxTokens: Int
             get() = explicitDefaultMaxTokens
@@ -153,7 +155,6 @@ class Anthropic internal constructor(
         fun defaultModel(model: Model) {
             defaultModel = model.id
             defaultModelMaxOutput = model.maxOutput
-            explicitDefaultMaxTokens = null
         }
 
         /**
@@ -190,8 +191,12 @@ class Anthropic internal constructor(
          * - If the provided client installs `HttpRequestRetry`, this retry policy
          *   is used as it is, instead of the SDK one.
          *
-         * Do not install `ContentNegotiation` in the provided client, as it would
-         * take precedence over the JSON format required by the Anthropic API.
+         * The requests and the responses of the Anthropic API are always
+         * serialized by the SDK itself, so a `ContentNegotiation` installed
+         * in the provided client does not affect them.
+         *
+         * If the provided client installs `Logging`, the SDK adds to it
+         * the sanitizing of the headers carrying the API key.
          */
         var httpClient: HttpClient? = null
 
@@ -204,6 +209,10 @@ class Anthropic internal constructor(
          * after the plugins installed by the SDK. The headers it sets in
          * a [defaultRequest] block (`Authorization`, `anthropic-version`)
          * are not replaced by the SDK.
+         *
+         * Note: the headers carrying the API key are not sanitized in the output
+         * of a `Logging` plugin installed here, unless the [logLevel] is set,
+         * or the plugin is also installed in the provided [httpClient].
          */
         @Deprecated("Provide a preconfigured HttpClient via the httpClient property instead")
         var httpClientConfig: HttpClientConfig<*>.() -> Unit = {}
@@ -275,13 +284,15 @@ class Anthropic internal constructor(
         ): MessageResponse {
             val apiResponse = httpClient.post(messagesUrl) {
                 contentType(ContentType.Application.Json)
-                setBody(request)
+                setBody(request.toJson())
             }
             if (apiResponse.status != HttpStatusCode.OK) {
                 // an error which the validator let through, so that it can be retried
                 throw apiResponse.toAnthropicApiException()
             }
-            return when (val response = apiResponse.body<Response>()) {
+            // decoded here, and not with body<Response>(), for the same reason as in toJson()
+            val body = apiResponse.bodyAsText()
+            return when (val response = anthropicJson.decodeFromString<Response>(body)) {
                 is MessageResponse -> response
                 is ErrorResponse -> throw AnthropicApiException( // technically, this should be handled by the validator
                     error = response.error,
@@ -310,7 +321,7 @@ class Anthropic internal constructor(
                     request = {
                         method = HttpMethod.Post
                         contentType(ContentType.Application.Json)
-                        setBody(request)
+                        setBody(request.toJson())
                     }
                 ) {
                     incoming
@@ -319,7 +330,13 @@ class Anthropic internal constructor(
                         .collect { event -> emit(event) }
                 }
             } catch (e: SSEClientException) {
-                if (e.cause is AnthropicApiException) throw e.cause!!
+                val cause = e.cause
+                if (cause is AnthropicApiException) throw cause
+                val response = e.response
+                if (response != null && response.status != HttpStatusCode.OK) {
+                    // an error which the validator let through, so that it can be retried
+                    throw response.toAnthropicApiException()
+                }
                 throw e
             }
         }
@@ -335,11 +352,9 @@ class Anthropic internal constructor(
         private fun MessageRequest.Builder.resolveMaxTokens() {
             if (maxTokens != null) return
             val model = model ?: return
-            maxTokens = if (model == defaultModel) {
-                defaultMaxTokens
-            } else {
-                explicitDefaultMaxTokens ?: knownMaxOutput(model)
-            }
+            maxTokens = explicitDefaultMaxTokens
+                ?: modelMaxOutput // the request specified the model as a Model
+                        ?: if (model == defaultModel) defaultMaxTokens else knownMaxOutput(model)
         }
 
     }
@@ -399,6 +414,10 @@ internal fun HttpClientConfig<*>.installAnthropic(
     val directBrowserAccess = config.directBrowserAccess
     val logLevel = config.logLevel
 
+    // API errors are reported as AnthropicApiException by the validator below. With expectSuccess
+    // enabled in the base client, the default validator of ktor would throw its own exceptions first.
+    expectSuccess = false
+
     // declaration order matters :(
     install(SSE)
 
@@ -415,9 +434,13 @@ internal fun HttpClientConfig<*>.installAnthropic(
         json(anthropicJson)
     }
 
-    if (logLevel != LogLevel.NONE) {
+    // config blocks of a plugin accumulate, so the Logging
+    // of the base client keeps its settings and gets sanitized too
+    if (logLevel != LogLevel.NONE || base?.pluginOrNull(Logging) != null) {
         install(Logging) {
-            level = logLevel
+            if (logLevel != LogLevel.NONE) {
+                level = logLevel
+            }
             // the API key must not end up in the logs
             sanitizeHeader { header ->
                 header.equals(HttpHeaders.Authorization, ignoreCase = true)
@@ -464,6 +487,10 @@ internal fun HttpClientConfig<*>.installAnthropic(
  * The [Error.message] is the body of such a response.
  */
 const val UNRECOGNIZED_ERROR_TYPE: String = "unrecognized_error"
+
+// Serialized here, and not by the ContentNegotiation plugin, as the HttpClient provided
+// by the user might have this plugin installed already, with another JSON format.
+private fun MessageRequest.toJson(): String = anthropicJson.encodeToString(this)
 
 private suspend fun HttpResponse.toAnthropicApiException(): AnthropicApiException {
     val body = readRawBytes().decodeToString()

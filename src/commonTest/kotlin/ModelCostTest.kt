@@ -16,6 +16,7 @@
 
 package com.xemantic.ai.anthropic
 
+import com.xemantic.ai.anthropic.cost.MissingRatesException
 import com.xemantic.ai.anthropic.usage.ServerToolUsage
 import com.xemantic.ai.anthropic.usage.ServiceTier
 import com.xemantic.ai.anthropic.usage.Speed
@@ -122,7 +123,7 @@ class ModelCostTest {
         }
 
         // when
-        val exception = assertFailsWith<IllegalArgumentException> {
+        val exception = assertFailsWith<MissingRatesException> {
             Model.CLAUDE_SONNET_5_5.costOf(usage)
         }
 

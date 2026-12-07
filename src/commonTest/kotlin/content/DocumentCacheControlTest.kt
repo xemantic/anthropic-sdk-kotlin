@@ -53,7 +53,7 @@ class DocumentCacheControlTest {
 
         // then
         response1 should {
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -86,7 +86,7 @@ class DocumentCacheControlTest {
 
         // then
         response2 should {
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()

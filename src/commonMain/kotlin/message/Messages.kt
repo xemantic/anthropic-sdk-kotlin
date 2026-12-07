@@ -23,6 +23,7 @@ import com.xemantic.ai.anthropic.content.Content
 import com.xemantic.ai.anthropic.content.ContentListBuilder
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.content.ToolUse
+import com.xemantic.ai.anthropic.json.StringValueSerializer
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.json.toPrettyJson
 import com.xemantic.ai.anthropic.output.OutputConfig
@@ -83,7 +84,23 @@ data class MessageRequest(
 ) {
 
     class Builder {
+
+        // the max output of the Model passed to the model function
+        internal var modelMaxOutput: Int? = null
+            private set
+
         var model: String? = null
+            set(value) {
+                field = value
+                modelMaxOutput = null
+            }
+
+        /**
+         * The `max_tokens` of the request. If not specified, the request sent with
+         * [com.xemantic.ai.anthropic.Anthropic] uses
+         * the [com.xemantic.ai.anthropic.Anthropic.Config.defaultMaxTokens] set explicitly,
+         * and otherwise the max output of the [model].
+         */
         var maxTokens: Int? = null
         var messages: List<Message> = emptyList()
         var metadata: Metadata? = null
@@ -156,9 +173,14 @@ data class MessageRequest(
             system = listOf(System(text = text))
         }
 
+        /**
+         * Sets the [model] of the request. The [Model.maxOutput] becomes
+         * the `max_tokens` of the request, unless [maxTokens], or
+         * the [com.xemantic.ai.anthropic.Anthropic.Config.defaultMaxTokens], is set explicitly.
+         */
         fun model(model: Model) {
             this.model = model.id
-            maxTokens = model.maxOutput
+            modelMaxOutput = model.maxOutput
         }
 
         /**
@@ -175,7 +197,7 @@ data class MessageRequest(
 
         fun build(): MessageRequest = MessageRequest(
             model = requireNotNull(model) { "model must be specified" },
-            maxTokens = requireNotNull(maxTokens) { "maxTokens must be specified" },
+            maxTokens = requireNotNull(maxTokens ?: modelMaxOutput) { "maxTokens must be specified" },
             messages = messages,
             metadata = metadata,
             stopSequences = stopSequences.ifEmpty { null },
@@ -208,8 +230,7 @@ data class MessageRequest(
                 callsInPlace(block, InvocationKind.EXACTLY_ONCE)
             }
             return Builder().also {
-                it.model = model.id
-                it.maxTokens = model.maxOutput
+                it.model(model)
                 block(it)
             }.build()
         }
@@ -281,47 +302,77 @@ data class System(
 
 }
 
-enum class StopReason {
-    @SerialName("end_turn")
-    END_TURN,
+/**
+ * The reason why the model stopped generating.
+ *
+ * @param value The value as it appears in the API.
+ */
+@Serializable(with = StopReasonSerializer::class)
+sealed class StopReason(val value: String) {
 
-    @SerialName("max_tokens")
-    MAX_TOKENS,
+    data object EndTurn : StopReason("end_turn")
 
-    @SerialName("stop_sequence")
-    STOP_SEQUENCE,
+    data object MaxTokens : StopReason("max_tokens")
 
-    @SerialName("tool_use")
-    TOOL_USE,
+    data object StopSequence : StopReason("stop_sequence")
+
+    data object ToolUse : StopReason("tool_use")
 
     /**
      * The model paused a long-running server-tool turn and can be resumed by
      * re-sending the conversation. Emitted during agentic flows that use
      * server-side tools (e.g. web search).
      */
-    @SerialName("pause_turn")
-    PAUSE_TURN,
+    data object PauseTurn : StopReason("pause_turn")
 
     /**
      * The model declined to generate a response for safety reasons. When this
      * is the [StopReason], [MessageResponse.stopDetails] is populated with the
      * refusal [StopDetails.category] and [StopDetails.explanation].
      */
-    @SerialName("refusal")
-    REFUSAL,
+    data object Refusal : StopReason("refusal")
 
     /**
      * Generation stopped because the conversation reached the model's context
-     * window limit. Distinct from [MAX_TOKENS], which is the requested output
+     * window limit. Distinct from [MaxTokens], which is the requested output
      * cap — this signals the input plus output exceeded the context window.
      */
-    @SerialName("model_context_window_exceeded")
-    MODEL_CONTEXT_WINDOW_EXCEEDED
+    data object ModelContextWindowExceeded : StopReason("model_context_window_exceeded")
+
+    /**
+     * A value this version of the SDK does not know.
+     */
+    class Unknown(value: String) : StopReason(value) {
+
+        override fun equals(other: Any?): Boolean =
+            other is Unknown && value == other.value
+
+        override fun hashCode(): Int = value.hashCode()
+
+        override fun toString(): String = "Unknown(value=$value)"
+
+    }
+
 }
+
+internal object StopReasonSerializer : StringValueSerializer<StopReason>(
+    serialName = "com.xemantic.ai.anthropic.message.StopReason",
+    known = listOf(
+        StopReason.EndTurn,
+        StopReason.MaxTokens,
+        StopReason.StopSequence,
+        StopReason.ToolUse,
+        StopReason.PauseTurn,
+        StopReason.Refusal,
+        StopReason.ModelContextWindowExceeded
+    ),
+    valueOf = { it.value },
+    unknown = { StopReason.Unknown(it) }
+)
 
 /**
  * Structured details accompanying a [StopReason]. Currently populated only
- * when [MessageResponse.stopReason] is [StopReason.REFUSAL]; it is `null` for
+ * when [MessageResponse.stopReason] is [StopReason.Refusal]; it is `null` for
  * every other stop reason, so always guard on [MessageResponse.stopReason]
  * before reading these fields.
  *
@@ -379,8 +430,8 @@ data class MessageResponse(
         toolbox: Toolbox
     ): Message {
 
-        check(stopReason == StopReason.TOOL_USE) {
-            "You can only use tools if the stopReason is TOOL_USE"
+        check(stopReason == StopReason.ToolUse) {
+            "You can only use tools if the stopReason is ToolUse"
         }
 
         val results = content.filterIsInstance<ToolUse>().map { toolUse ->
