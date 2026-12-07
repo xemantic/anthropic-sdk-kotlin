@@ -127,7 +127,8 @@ suspend fun Flow<Event>.toMessageResponse(): MessageResponse {
                         inferenceGeo = startUsage.inferenceGeo
                     },
                     stopReason = event.delta.stopReason,
-                    stopSequence = event.delta.stopSequence
+                    stopSequence = event.delta.stopSequence,
+                    stopDetails = event.delta.stopDetails
                 )
             }
             is MessageStop -> {

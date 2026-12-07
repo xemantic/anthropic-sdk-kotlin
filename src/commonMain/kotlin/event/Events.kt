@@ -17,6 +17,7 @@
 package com.xemantic.ai.anthropic.event
 
 import com.xemantic.ai.anthropic.message.MessageResponse
+import com.xemantic.ai.anthropic.message.StopDetails
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.usage.ServerToolUsage
 import kotlinx.serialization.SerialName
@@ -46,7 +47,9 @@ sealed interface Event {
             @SerialName("stop_reason")
             val stopReason: StopReason,
             @SerialName("stop_sequence")
-            val stopSequence: String?
+            val stopSequence: String?,
+            @SerialName("stop_details")
+            val stopDetails: StopDetails? = null
         )
 
         /**

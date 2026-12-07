@@ -149,7 +149,7 @@ Notes:
 - `apiKey` is still required at construction time. It is sent as `Authorization: Bearer <key>`, unless your client sets the `Authorization` header itself. If your gateway reads the key from the `x-api-key` header, add this header in the `defaultRequest` of your client and set `useAuthorizationBearerHeader = false`.
 - For proxies and self-hosted gateways, override the base URL via `baseUrl` instead of trying to rewrite it from the `httpClient`. The path and the query parameters of the `baseUrl` are preserved.
 - Do not install `ContentNegotiation` in your client — it would take precedence over the JSON format required by the Anthropic API.
-- When the default model is specified only by its id (`defaultModel = "..."`), e.g. a model of another provider, set `defaultMaxTokens` as well. Otherwise 64000 is used, as the output limit of such a model is not known.
+- When a model is specified only by its id (`defaultModel = "..."`, or `model = "..."` in a request) and this id is not the one of a predefined `Model`, e.g. a model of another provider, set `defaultMaxTokens` or `maxTokens` as well. Otherwise 64000 is used, as the output limit of such a model is not known.
 
 ### Using tools
 

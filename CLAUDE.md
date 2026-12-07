@@ -39,6 +39,7 @@ Both developers and AI agents are expected to add entries as they encounter surp
 ### Adding new models
 
 - Verify pricing at anthropic.com/pricing before adding a `Model` enum entry — pricing isn't derivable from code and is the most common source of incorrect entries.
+- Add every new `Model` constant to the `predefined` list at the end of the `Model` companion as well — it is what resolves `max_tokens` for a model specified only by its id, and nothing fails when an entry is missing.
 
 ## Anti-patterns to avoid
 

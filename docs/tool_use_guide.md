@@ -13,7 +13,10 @@ class Sonnet(val verses: List<Verse>)
 @Serializable
 class Verse(val text: String)
 
-val anthropic = Anthropic()
+val anthropic = Anthropic {
+    // the default model, Claude Sonnet 5.5, rejects forced tool use (ToolChoice.Tool)
+    defaultModel(Model.CLAUDE_SONNET_4_6)
+}
 
 suspend fun writeSonnet(): Sonnet {
     val response = anthropic.messages.create {
@@ -38,6 +41,7 @@ That's it! You've defined a tool and extracted structured output from Claude.
 - We define a `Sonnet` class to describe the data structure we want
 - `Tool<Sonnet>()` creates a tool from that class
 - `toolChoice = ToolChoice.Tool<Sonnet>()` forces Claude to use this specific tool
+- `defaultModel(Model.CLAUDE_SONNET_4_6)` selects a model which accepts forced tool use — the default model, Claude Sonnet 5.5, rejects `ToolChoice.Tool` and `ToolChoice.Any` with HTTP 400
 - `response.toolUseInput<Sonnet>()` extracts the structured data
 
 > [!NOTE]
@@ -59,7 +63,10 @@ data class ResearchPaper(
 @Serializable
 data class Author(val name: String)
 
-val anthropic = Anthropic()
+val anthropic = Anthropic {
+    // the default model, Claude Sonnet 5.5, rejects forced tool use (ToolChoice.Tool)
+    defaultModel(Model.CLAUDE_SONNET_4_6)
+}
 
 suspend fun extractPaperMetadata(): ResearchPaper {
     val response = anthropic.messages.create {
@@ -324,6 +331,8 @@ val toolbox = Toolbox {
 }
 
 val anthropic = Anthropic {
+    // the default model, Claude Sonnet 5.5, rejects forced tool use (ToolChoice.Tool)
+    defaultModel(Model.CLAUDE_SONNET_4_6)
     defaultTools = toolbox.tools
 }
 
@@ -390,6 +399,9 @@ toolChoice = ToolChoice.Auto {
 - `Auto`: Normal operation, let Claude decide
 - `Any`: When you definitely want a tool call, but don't care which
 - `Tool`: When you need a specific tool (e.g., structured output extraction)
+
+> [!IMPORTANT]
+> Not every model accepts forced tool use. The default model, Claude Sonnet 5.5, rejects `ToolChoice.Any` and `ToolChoice.Tool` with HTTP 400. Either select a model which accepts them, e.g. `defaultModel(Model.CLAUDE_SONNET_4_6)`, or keep `ToolChoice.Auto` and ask for the tool in the prompt.
 
 ## Tool Return Types
 
@@ -537,7 +549,10 @@ class Verse(
     val text: String
 )
 
-val anthropic = Anthropic()
+val anthropic = Anthropic {
+    // the default model, Claude Sonnet 5.5, rejects forced tool use (ToolChoice.Tool)
+    defaultModel(Model.CLAUDE_SONNET_4_6)
+}
 
 fun streamSonnet(): Flow<String> = anthropic.messages.stream {
     +"Write me a sonnet about artificial intelligence"

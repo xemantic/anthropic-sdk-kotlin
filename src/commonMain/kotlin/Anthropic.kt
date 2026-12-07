@@ -17,6 +17,7 @@
 package com.xemantic.ai.anthropic
 
 import com.xemantic.ai.anthropic.error.AnthropicApiException
+import com.xemantic.ai.anthropic.error.Error
 import com.xemantic.ai.anthropic.error.ErrorResponse
 import com.xemantic.ai.anthropic.event.Event
 import com.xemantic.ai.anthropic.json.anthropicJson
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.serialization.SerializationException
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
@@ -64,7 +66,8 @@ const val LEGACY_ANTHROPIC_VERSION: String = "2023-06-01"
 
 /**
  * The `max_tokens` used by default for a model specified only by its id,
- * so that its actual output limit is not known to the SDK.
+ * if this id is not the one of a predefined [Model], so that the actual
+ * output limit is not known to the SDK.
  *
  * @see Anthropic.Config.defaultMaxTokens
  */
@@ -111,25 +114,36 @@ class Anthropic internal constructor(
         var anthropicVersion: String = DEFAULT_ANTHROPIC_VERSION
         var anthropicBeta: List<String> = emptyList()
         var baseUrl: String = ANTHROPIC_API_BASE_URL
-        var defaultModel: String = Model.DEFAULT.id
 
-        private var explicitDefaultMaxTokens: Int? = null
+        // the max output of the Model passed to the defaultModel function
+        private var defaultModelMaxOutput: Int? = null
+
+        var defaultModel: String = Model.DEFAULT.id
+            set(value) {
+                field = value
+                defaultModelMaxOutput = null
+            }
+
+        internal var explicitDefaultMaxTokens: Int? = null
+            private set
 
         /**
          * The `max_tokens` of a request which does not specify it.
          *
-         * Unless set explicitly, it is the max output of [Model.DEFAULT], as long as
-         * the [defaultModel] is not changed, and [UNKNOWN_MODEL_DEFAULT_MAX_TOKENS]
-         * for a [defaultModel] specified only by its id, because the output limit
-         * of such a model is not known. The [defaultModel] function taking
-         * a [Model] sets it to the max output of this model.
+         * Unless set explicitly, it is the max output of the [defaultModel]:
+         * the one of the [Model] passed to the [defaultModel] function, or the one
+         * of the predefined [Model] with the same id. For a [defaultModel] specified
+         * by an id which is not known to the SDK, it is [UNKNOWN_MODEL_DEFAULT_MAX_TOKENS],
+         * because the output limit of such a model is not known.
+         *
+         * A request which changes the model without specifying `maxTokens`,
+         * uses the value set here explicitly, and otherwise the max output
+         * resolved in the same way for the model of this request.
          */
         var defaultMaxTokens: Int
-            get() = explicitDefaultMaxTokens ?: if (defaultModel == Model.DEFAULT.id) {
-                Model.DEFAULT.maxOutput
-            } else {
-                UNKNOWN_MODEL_DEFAULT_MAX_TOKENS
-            }
+            get() = explicitDefaultMaxTokens
+                ?: defaultModelMaxOutput
+                ?: knownMaxOutput(defaultModel)
             set(value) {
                 explicitDefaultMaxTokens = value
             }
@@ -138,7 +152,8 @@ class Anthropic internal constructor(
 
         fun defaultModel(model: Model) {
             defaultModel = model.id
-            defaultMaxTokens = model.maxOutput
+            defaultModelMaxOutput = model.maxOutput
+            explicitDefaultMaxTokens = null
         }
 
         /**
@@ -186,7 +201,9 @@ class Anthropic internal constructor(
 
         /**
          * Additional configuration applied to the underlying ktor [HttpClient]
-         * after all the SDK defaults.
+         * after the plugins installed by the SDK. The headers it sets in
+         * a [defaultRequest] block (`Authorization`, `anthropic-version`)
+         * are not replaced by the SDK.
          */
         @Deprecated("Provide a preconfigured HttpClient via the httpClient property instead")
         var httpClientConfig: HttpClientConfig<*>.() -> Unit = {}
@@ -201,12 +218,10 @@ class Anthropic internal constructor(
             val base = httpClient
             val extraConfig = httpClientConfig
             return base?.config {
-                installAnthropic(this@Config, base)
-                extraConfig()
+                installAnthropic(this@Config, base, extraConfig)
             }
                 ?: HttpClient {
-                    installAnthropic(this@Config, base = null)
-                    extraConfig()
+                    installAnthropic(this@Config, base = null, extraConfig)
                 }
         }
 
@@ -232,6 +247,7 @@ class Anthropic internal constructor(
     val baseUrl: String = config.baseUrl
     val defaultModel: String = config.defaultModel
     val defaultMaxTokens: Int = config.defaultMaxTokens
+    private val explicitDefaultMaxTokens: Int? = config.explicitDefaultMaxTokens
     val defaultTools: List<Tool>? = config.defaultTools
     val directBrowserAccess: Boolean = config.directBrowserAccess
     val logLevel: LogLevel = config.logLevel
@@ -250,6 +266,7 @@ class Anthropic internal constructor(
             request = MessageRequest.Builder().apply {
                 applyDefaults()
                 block(this)
+                resolveMaxTokens()
             }.build()
         )
 
@@ -259,6 +276,10 @@ class Anthropic internal constructor(
             val apiResponse = httpClient.post(messagesUrl) {
                 contentType(ContentType.Application.Json)
                 setBody(request)
+            }
+            if (apiResponse.status != HttpStatusCode.OK) {
+                // an error which the validator let through, so that it can be retried
+                throw apiResponse.toAnthropicApiException()
             }
             return when (val response = apiResponse.body<Response>()) {
                 is MessageResponse -> response
@@ -279,6 +300,7 @@ class Anthropic internal constructor(
             val request = MessageRequest.Builder().apply {
                 applyDefaults()
                 block()
+                resolveMaxTokens()
                 stream = true
             }.build()
 
@@ -304,9 +326,19 @@ class Anthropic internal constructor(
 
         private fun MessageRequest.Builder.applyDefaults() {
             model = defaultModel
-            maxTokens = defaultMaxTokens
             if (defaultTools != null) {
                 tools = defaultTools
+            }
+        }
+
+        // maxTokens depends on the model, which can be changed by the request
+        private fun MessageRequest.Builder.resolveMaxTokens() {
+            if (maxTokens != null) return
+            val model = model ?: return
+            maxTokens = if (model == defaultModel) {
+                defaultMaxTokens
+            } else {
+                explicitDefaultMaxTokens ?: knownMaxOutput(model)
             }
         }
 
@@ -350,10 +382,13 @@ fun HttpClientConfig<*>.installAnthropic(
 /**
  * @param base the client provided by the user, which the configured client
  *   is derived from. Its settings take precedence over the SDK defaults.
+ * @param extraConfig the additional configuration, applied after the plugins of the SDK,
+ *   but before its default headers, so that the headers it sets take precedence.
  */
 internal fun HttpClientConfig<*>.installAnthropic(
     config: Anthropic.Config,
-    base: HttpClient?
+    base: HttpClient?,
+    extraConfig: HttpClientConfig<*>.() -> Unit = {}
 ) {
 
     // the config is mutable, therefore everything is read up front
@@ -371,13 +406,7 @@ internal fun HttpClientConfig<*>.installAnthropic(
         validateResponse { response ->
             if (response.status != HttpStatusCode.OK
                 && !(response.status in retriableStatusCodes || response.status.value >= 500)) {
-                val bytes = response.readRawBytes()
-                val errorString = bytes.decodeToString()
-                val errorResponse = anthropicJson.decodeFromString<ErrorResponse>(errorString)
-                throw AnthropicApiException(
-                    error = errorResponse.error,
-                    httpStatusCode = response.status
-                )
+                throw response.toAnthropicApiException()
             }
         }
     }
@@ -389,6 +418,11 @@ internal fun HttpClientConfig<*>.installAnthropic(
     if (logLevel != LogLevel.NONE) {
         install(Logging) {
             level = logLevel
+            // the API key must not end up in the logs
+            sanitizeHeader { header ->
+                header.equals(HttpHeaders.Authorization, ignoreCase = true)
+                        || header.equals("x-api-key", ignoreCase = true)
+            }
         }
     }
 
@@ -404,8 +438,12 @@ internal fun HttpClientConfig<*>.installAnthropic(
         }
     }
 
+    // has to precede the default headers of the SDK, so that they can yield to the ones set here
+    extraConfig()
+
     defaultRequest {
-        // at this point the headers of the request and of the base client are already set
+        // at this point the headers of the request, of the base client
+        // and of the extraConfig are already set
         if (useAuthorizationBearerHeader) {
             headers.appendIfAbsent(HttpHeaders.Authorization, "Bearer $apiKey")
         }
@@ -419,6 +457,34 @@ internal fun HttpClientConfig<*>.installAnthropic(
     }
 
 }
+
+/**
+ * The [Error.type] of an error response which is not an Anthropic API error,
+ * e.g. an HTML page returned by a proxy or a gateway.
+ * The [Error.message] is the body of such a response.
+ */
+const val UNRECOGNIZED_ERROR_TYPE: String = "unrecognized_error"
+
+private suspend fun HttpResponse.toAnthropicApiException(): AnthropicApiException {
+    val body = readRawBytes().decodeToString()
+    val error = try {
+        anthropicJson.decodeFromString<ErrorResponse>(body).error
+    } catch (_: SerializationException) {
+        // not an Anthropic API error, e.g. an HTML page returned by a gateway
+        Error(
+            type = UNRECOGNIZED_ERROR_TYPE,
+            message = body.ifBlank { status.description }
+        )
+    }
+    return AnthropicApiException(
+        error = error,
+        httpStatusCode = status
+    )
+}
+
+private fun knownMaxOutput(
+    model: String
+): Int = Model.predefined(model)?.maxOutput ?: UNKNOWN_MODEL_DEFAULT_MAX_TOKENS
 
 private fun HeadersBuilder.appendIfAbsent(name: String, value: String) {
     if (!contains(name)) {

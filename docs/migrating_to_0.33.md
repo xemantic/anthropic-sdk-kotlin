@@ -1,6 +1,6 @@
 # Migrating to 0.33
 
-Version 0.33 changes the default API version, the authentication header, the default model, the HTTP client customization and the cost model. This guide lists what needs attention when upgrading from 0.32.
+Version 0.33 changes the default API version, the authentication header, the handling of the `baseUrl` path, the default model, the HTTP client customization and the cost model. This guide lists what needs attention when upgrading from 0.32.
 
 ## API version
 
@@ -28,6 +28,7 @@ The `useXApiKeyHeader` setting is removed. A proxy or a gateway which reads the 
 
 ```kotlin
 val anthropic = Anthropic {
+    apiKey = gatewayKey // still required, even if the SDK does not send it
     useAuthorizationBearerHeader = false
     httpClient = HttpClient {
         defaultRequest {
@@ -36,6 +37,18 @@ val anthropic = Anthropic {
     }
 }
 ```
+
+## Base URL
+
+The path and the query parameters of the `baseUrl` are now preserved: `v1/messages` is appended to the whole `baseUrl`. Previously everything after the host was silently dropped and the request always went to `/v1/messages`.
+
+| `baseUrl` | 0.32 | 0.33 |
+|---|---|---|
+| `https://gateway.example.com` | `https://gateway.example.com/v1/messages` | `https://gateway.example.com/v1/messages` |
+| `https://gateway.example.com/anthropic` | `https://gateway.example.com/v1/messages` | `https://gateway.example.com/anthropic/v1/messages` |
+| `https://gateway.example.com/v1` | `https://gateway.example.com/v1/messages` | `https://gateway.example.com/v1/v1/messages` |
+
+If your `baseUrl` ends with `/v1`, which used to work only because the path was ignored, remove this segment. Likewise remove any other path which is not a prefix of the messages endpoint.
 
 ## Default model
 
@@ -52,7 +65,7 @@ val anthropic = Anthropic {
 }
 ```
 
-When `defaultModel` is set to a model id string, `defaultMaxTokens` no longer follows `Model.DEFAULT`: it is 64000 unless set explicitly.
+When `defaultModel` is set to a model id string, `defaultMaxTokens` no longer follows `Model.DEFAULT`: unless set explicitly, it is the max output of the predefined `Model` with this id, or 64000 if the id is not known to the SDK. The same applies to a request which changes the `model` without specifying `maxTokens`.
 
 ## HTTP client
 
@@ -62,6 +75,10 @@ When `defaultModel` is set to a model id string, `defaultMaxTokens` no longer fo
 | `logHttp = true` | `logLevel = LogLevel.ALL` (`logHttp` is removed) |
 
 The settings of the provided `HttpClient` take precedence over the SDK defaults, see [Customizing the HTTP client](../README.md#customizing-the-http-client).
+
+An error response which is not an Anthropic API error, e.g. an HTML page returned by a gateway, is now reported as an `AnthropicApiException` with the HTTP status code, the `error.type` equal to `UNRECOGNIZED_ERROR_TYPE` and the response body as the `error.message`, instead of a JSON parsing exception.
+
+The `Authorization` and `x-api-key` headers are no longer written to the HTTP log.
 
 ## Cost model
 
