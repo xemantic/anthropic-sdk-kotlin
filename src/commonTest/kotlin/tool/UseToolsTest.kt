@@ -53,7 +53,7 @@ class UseToolsTest {
 
         // then
         initialResponse should {
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             have(content.size == 1) // and therefore there is only ToolUse without commentary
             content[0] should {
                 be<ToolUse>()
@@ -70,7 +70,7 @@ class UseToolsTest {
 
         // then
         resultResponse should {
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -102,7 +102,7 @@ class UseToolsTest {
 
         // then
         initialResponse should {
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             have(content.size == 1) // and therefore there is only ToolUse without commentary
             content[0] should {
                 be<ToolUse>()
@@ -119,7 +119,7 @@ class UseToolsTest {
 
         // then
         resultResponse should {
-            have(stopReason == StopReason.END_TURN)
+            have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -185,7 +185,7 @@ class UseToolsTest {
 
         // then
         fibonacciResponse should {
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             have(toolUses.size == 1)
             toolUse should {
                 have(name == "fibonacci_calculator")
@@ -202,7 +202,7 @@ class UseToolsTest {
 
         // then
         calculatorResponse should {
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             have(toolUses.size == 1)
             toolUse should {
                 have(name == "calculator")

@@ -59,8 +59,8 @@ class WebSearchTest {
 
         // then
         response should {
-            // Web search is handled server-side, so we get END_TURN with a text response
-            have(stopReason == StopReason.END_TURN)
+            // Web search is handled server-side, so we get EndTurn with a text response
+            have(stopReason == StopReason.EndTurn)
 
             // Verify that WebSearchServerToolUse content was present in the response
             val serverToolUses = content.filterIsInstance<WebSearchServerToolUse>()
@@ -110,8 +110,8 @@ class WebSearchTest {
 
         // then - should receive error in WebSearchToolResult
         response should {
-            // Web search is handled server-side, so we get END_TURN with a text response
-            have(stopReason == StopReason.END_TURN)
+            // Web search is handled server-side, so we get EndTurn with a text response
+            have(stopReason == StopReason.EndTurn)
 
             // Verify that WebSearchServerToolUse content was present in the response
             have(content.any { it is WebSearchServerToolUse })

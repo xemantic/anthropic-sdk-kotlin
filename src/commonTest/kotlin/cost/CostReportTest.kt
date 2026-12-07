@@ -22,6 +22,7 @@ import com.xemantic.ai.anthropic.message.MessageResponse
 import com.xemantic.ai.anthropic.message.Role
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.usage.CacheCreation
+import com.xemantic.ai.anthropic.usage.ServerToolUsage
 import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.kotlin.test.sameAs
 import kotlin.test.Test
@@ -31,7 +32,6 @@ class CostReportTest {
     @Test
     fun `should render cost report table`() {
         // given
-        val collector = CostCollector()
         val model = Model.CLAUDE_SONNET_4_5_20250929
         val response = MessageResponse(
             id = "foo",
@@ -40,7 +40,7 @@ class CostReportTest {
                 Text("bar")
             ),
             model = model.id,
-            stopReason = StopReason.END_TURN,
+            stopReason = StopReason.EndTurn,
             stopSequence = null,
             usage = Usage {
                 inputTokens = 1000
@@ -51,28 +51,32 @@ class CostReportTest {
                     ephemeral5mInputTokens = 400
                     ephemeral1hInputTokens = 300
                 }
+                serverToolUse = ServerToolUsage {
+                    webSearchRequests = 2
+                }
             }
         )
         val costWithUsage = response.usage.pricedBy(model)
-        collector += costWithUsage
+        val total = CostWithUsage.ZERO + costWithUsage
 
         // when
         val report = costReport(
             stats = costWithUsage,
-            totalStats = collector.costWithUsage
+            totalStats = total
         )
 
         // then
         report sameAs $$"""
-            |                | request tokens | total tokens | request cost | total cost |
-            |----------------|----------------|--------------|--------------|------------|
-            | input          |           1000 |         1000 |       $0.003 |     $0.003 |
-            | output         |            200 |          200 |       $0.003 |     $0.003 |
-            | cache 5m write |            400 |          400 |      $0.0015 |    $0.0015 |
-            | cache 1h write |            300 |          300 |      $0.0018 |    $0.0018 |
-            | cache read     |           3000 |         3000 |      $0.0009 |    $0.0009 |
-            |                |                |              |              |            |
-            |                |                |              |      $0.0102 |    $0.0102 |
+            |                | request | total | request cost | total cost |
+            |----------------|---------|-------|--------------|------------|
+            | input          |    1000 |  1000 |       $0.003 |     $0.003 |
+            | output         |     200 |   200 |       $0.003 |     $0.003 |
+            | cache 5m write |     400 |   400 |      $0.0015 |    $0.0015 |
+            | cache 1h write |     300 |   300 |      $0.0018 |    $0.0018 |
+            | cache read     |    3000 |  3000 |      $0.0009 |    $0.0009 |
+            | web search     |       2 |     2 |        $0.02 |      $0.02 |
+            |                |         |       |              |            |
+            |                |         |       |      $0.0302 |    $0.0302 |
 
         """.trimIndent()
     }

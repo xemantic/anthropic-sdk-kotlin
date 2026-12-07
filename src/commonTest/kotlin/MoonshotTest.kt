@@ -20,6 +20,7 @@ import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.content.ThinkingBlock
 import com.xemantic.ai.anthropic.content.ToolUse
 import com.xemantic.ai.anthropic.message.Message
+import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.message.plusAssign
 import com.xemantic.ai.anthropic.message.toMessageResponse
 import com.xemantic.ai.anthropic.test.env
@@ -42,8 +43,8 @@ class MoonshotTest {
         baseUrl = env["MOONSHOT_API_BASE_URL"]
         defaultModel = env["MOONSHOT_DEFAULT_MODEL"]
         apiKey = env["MOONSHOT_API_KEY"]
-        useXApiKeyHeader = false
-        useAuthorizationBearerHeader = true
+        // the version implemented by API-compatible providers
+        anthropicVersion = LEGACY_ANTHROPIC_VERSION
         block()
     }
 
@@ -70,7 +71,7 @@ class MoonshotTest {
         response should {
             have(role == ASSISTANT)
             have("Kimi" in model)
-            have(stopReason == END_TURN)
+            have(stopReason == EndTurn)
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -100,7 +101,7 @@ class MoonshotTest {
         response should {
             have(role == ASSISTANT)
             have("Kimi" in model)
-            have(stopReason == END_TURN)
+            have(stopReason == EndTurn)
             content[0] should {
                 be<ThinkingBlock>()
             }
@@ -134,7 +135,7 @@ class MoonshotTest {
 
         // then
         response should {
-            have(stopReason == TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             have(content.any { it is ToolUse })
             content.filterIsInstance<ToolUse>().first() should {
                 have(name == "get_weather")

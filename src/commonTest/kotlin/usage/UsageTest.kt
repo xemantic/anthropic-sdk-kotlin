@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,8 +16,10 @@
 
 package com.xemantic.ai.anthropic.usage
 
+import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.have
+import com.xemantic.kotlin.test.sameAsJson
 import com.xemantic.kotlin.test.should
 import kotlin.test.Test
 import kotlin.test.assertFails
@@ -79,6 +81,123 @@ class UsageTest {
     }
 
     @Test
+    fun `should deserialize request attributes of Usage`() {
+        // given
+        val json = """
+            {
+              "input_tokens": 10,
+              "output_tokens": 20,
+              "service_tier": "batch",
+              "speed": "fast",
+              "inference_geo": "us"
+            }
+        """.trimIndent()
+
+        // when
+        val usage = anthropicJson.decodeFromString<Usage>(json)
+
+        // then
+        usage should {
+            have(serviceTier == ServiceTier.Batch)
+            have(speed == Speed.Fast)
+            have(inferenceGeo == "us")
+        }
+    }
+
+    @Test
+    fun `should preserve unknown speed and service tier of Usage`() {
+        // given
+        val json = """
+            {
+              "input_tokens": 10,
+              "output_tokens": 20,
+              "service_tier": "flex",
+              "speed": "turbo"
+            }
+        """.trimIndent()
+
+        // when
+        val usage = anthropicJson.decodeFromString<Usage>(json)
+
+        // then
+        usage should {
+            have(serviceTier == ServiceTier.Unknown("flex"))
+            have(speed == Speed.Unknown("turbo"))
+            have(inferenceGeo == null)
+        }
+    }
+
+    @Test
+    fun `should serialize request attributes of Usage`() {
+        // given
+        val usage = Usage {
+            inputTokens = 10
+            outputTokens = 20
+            serviceTier = ServiceTier.Batch
+            speed = Speed.Fast
+            inferenceGeo = "us"
+        }
+
+        // when
+        val json = anthropicJson.encodeToString(usage)
+
+        // then
+        json sameAsJson """
+            {
+              "input_tokens": 10,
+              "output_tokens": 20,
+              "service_tier": "batch",
+              "speed": "fast",
+              "inference_geo": "us"
+            }
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should serialize unknown speed and service tier of Usage`() {
+        // given
+        val usage = Usage {
+            inputTokens = 10
+            outputTokens = 20
+            serviceTier = ServiceTier.Unknown("flex")
+            speed = Speed.Unknown("turbo")
+        }
+
+        // when
+        val json = anthropicJson.encodeToString(usage)
+
+        // then
+        json sameAsJson """
+            {
+              "input_tokens": 10,
+              "output_tokens": 20,
+              "service_tier": "flex",
+              "speed": "turbo"
+            }
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should omit request attributes of Usage when not set`() {
+        // given
+        val usage = Usage {
+            inputTokens = 10
+            outputTokens = 20
+        }
+
+        // when
+        val json = anthropicJson.encodeToString(usage)
+
+        // then
+        json sameAsJson """
+            {
+              "input_tokens": 10,
+              "output_tokens": 20
+            }
+        """.trimIndent()
+    }
+
+    @Test
     fun `should create Usage instance`() {
         Usage {
             inputTokens = 1
@@ -131,69 +250,6 @@ class UsageTest {
     }
 
     @Test
-    fun `should add two Usage objects`() {
-        // when
-        val result = usage1 + usage3
-
-        // then
-        result should {
-            have(inputTokens == 6)
-            have(outputTokens == 8)
-            have(cacheCreationInputTokens == 10)
-            have(cacheReadInputTokens == 12)
-        }
-    }
-
-    @Test
-    fun `should add Usage objects with null cache properties`() {
-        // given
-        val usageWithoutCache = Usage {
-            inputTokens = 10
-            outputTokens = 20
-        }
-
-        // when
-        val result = usage1 + usageWithoutCache
-
-        // then
-        result should {
-            have(inputTokens == 11)
-            have(outputTokens == 22)
-            have(cacheCreationInputTokens == 3)
-            have(cacheReadInputTokens == 4)
-        }
-    }
-
-    @Test
-    fun `should add Usage objects with CacheCreation`() {
-        // given
-        val usageWithCache1 = Usage {
-            inputTokens = 100
-            outputTokens = 200
-            cacheCreation = cacheCreation1
-        }
-        val usageWithCache2 = Usage {
-            inputTokens = 300
-            outputTokens = 400
-            cacheCreation = cacheCreation3
-        }
-
-        // when
-        val result = usageWithCache1 + usageWithCache2
-
-        // then
-        result should {
-            have(inputTokens == 400)
-            have(outputTokens == 600)
-            have(cacheCreation != null)
-        }
-        result.cacheCreation!! should {
-            have(ephemeral5mInputTokens == 40)
-            have(ephemeral1hInputTokens == 60)
-        }
-    }
-
-    @Test
     fun `should create CacheCreation instance`() {
         CacheCreation {
             ephemeral5mInputTokens = 10
@@ -226,36 +282,6 @@ class UsageTest {
         assert(cacheCreation1.hashCode() == cacheCreation1.hashCode())
         assert(cacheCreation1.hashCode() == cacheCreation2.hashCode())
         assert(cacheCreation1.hashCode() != cacheCreation3.hashCode())
-    }
-
-    @Test
-    fun `should add two CacheCreation objects`() {
-        // when
-        val result = cacheCreation1 + cacheCreation3
-
-        // then
-        result should {
-            have(ephemeral5mInputTokens == 40)
-            have(ephemeral1hInputTokens == 60)
-        }
-    }
-
-    @Test
-    fun `should use CacheCreation ZERO constant`() {
-        CacheCreation.ZERO should {
-            have(ephemeral5mInputTokens == 0)
-            have(ephemeral1hInputTokens == 0)
-        }
-    }
-
-    @Test
-    fun `should use Usage ZERO constant`() {
-        Usage.ZERO should {
-            have(inputTokens == 0)
-            have(outputTokens == 0)
-            have(cacheCreationInputTokens == 0)
-            have(cacheReadInputTokens == 0)
-        }
     }
 
     @Test
@@ -293,26 +319,6 @@ class UsageTest {
     }
 
     @Test
-    fun `should add two ServerToolUsage objects`() {
-        // when
-        val result = serverToolUse1 + serverToolUse3
-
-        // then
-        result should {
-            have(webSearchRequests == 15)
-            have(webFetchRequests == 10)
-        }
-    }
-
-    @Test
-    fun `should use ServerToolUsage ZERO constant`() {
-        ServerToolUsage.ZERO should {
-            have(webSearchRequests == 0)
-            have(webFetchRequests == 0)
-        }
-    }
-
-    @Test
     fun `should create Usage instance with serverToolUse`() {
         Usage {
             inputTokens = 1
@@ -326,31 +332,26 @@ class UsageTest {
     }
 
     @Test
-    fun `should add Usage objects with ServerToolUsage`() {
+    fun `should deserialize ServerToolUsage with code execution requests`() {
         // given
-        val usageWithServerTool1 = Usage {
-            inputTokens = 100
-            outputTokens = 200
-            serverToolUse = serverToolUse1
-        }
-        val usageWithServerTool2 = Usage {
-            inputTokens = 300
-            outputTokens = 400
-            serverToolUse = serverToolUse3
-        }
+        val json = """
+            {
+              "input_tokens": 105,
+              "output_tokens": 239,
+              "server_tool_use": {
+                "code_execution_requests": 1
+              }
+            }
+        """.trimIndent()
 
         // when
-        val result = usageWithServerTool1 + usageWithServerTool2
+        val usage = anthropicJson.decodeFromString<Usage>(json)
 
         // then
-        result should {
-            have(inputTokens == 400)
-            have(outputTokens == 600)
-            have(serverToolUse != null)
-        }
-        result.serverToolUse should {
-            have(webSearchRequests == 15)
-            have(webFetchRequests == 10)
+        usage.serverToolUse should {
+            have(codeExecutionRequests == 1)
+            have(webSearchRequests == null)
+            have(webFetchRequests == null)
         }
     }
 

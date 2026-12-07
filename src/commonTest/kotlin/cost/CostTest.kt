@@ -16,7 +16,6 @@
 
 package com.xemantic.ai.anthropic.cost
 
-import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.ai.money.Money
 import com.xemantic.ai.money.ZERO
 import com.xemantic.kotlin.test.assert
@@ -28,13 +27,20 @@ class CostTest {
 
     @Test
     fun `should create a Cost instance with correct values`() {
-        Cost {
+        // given
+        // the amounts specified in the builder
+
+        // when
+        val cost = Cost {
             inputTokens = Money("0.001")
             outputTokens = Money("0.002")
             cache5mCreationInputTokens = Money("0.00025")
             cache1hCreationInputTokens = Money("0.0003")
             cacheReadInputTokens = Money("0.0005")
-        } should {
+        }
+
+        // then
+        cost should {
             have(inputTokens == Money("0.001"))
             have(outputTokens == Money("0.002"))
             have(cache5mCreationInputTokens == Money("0.00025"))
@@ -43,20 +49,24 @@ class CostTest {
         }
     }
 
-    /**
-     * This case is used when costs per model are being defined.
-     */
     @Test
-    fun `should create a Cost instance with correct values when cache costs are not specified`() {
-        Cost {
+    fun `should create a Cost instance with zero amounts when they are not specified`() {
+        // given
+        // only the input tokens amount specified in the builder
+
+        // when
+        val cost = Cost {
             inputTokens = Money("0.001")
-            outputTokens = Money("0.002")
-        } should {
+        }
+
+        // then
+        cost should {
             have(inputTokens == Money("0.001"))
-            have(outputTokens == Money("0.002"))
-            have(cache5mCreationInputTokens == Money("0.00125"))
-            have(cache1hCreationInputTokens == Money("0.002"))
-            have(cacheReadInputTokens == Money("0.0001"))
+            have(outputTokens == Money.ZERO)
+            have(cache5mCreationInputTokens == Money.ZERO)
+            have(cache1hCreationInputTokens == Money.ZERO)
+            have(cacheReadInputTokens == Money.ZERO)
+            have(webSearchRequests == Money.ZERO)
         }
     }
 
@@ -124,48 +134,54 @@ class CostTest {
 
     @Test
     fun `should calculate total cost`() {
-        Cost {
+        // given
+        val cost = Cost {
             inputTokens = Money("0.001")
             outputTokens = Money("0.002")
             cache5mCreationInputTokens = Money("0.0005")
             cache1hCreationInputTokens = Money("0.0006")
             cacheReadInputTokens = Money("0.0007")
-        } should {
-            have(total == Money("0.0048"))
+            webSearchRequests = Money("0.0008")
         }
+
+        // when
+        val total = cost.total
+
+        // then
+        assert(total == Money("0.0056"))
     }
 
     @Test
-    fun `should create ZERO Cost instance`() {
-        Cost.ZERO should {
-            have(inputTokens == Money.ZERO)
-            have(outputTokens == Money.ZERO)
-            have(cache5mCreationInputTokens == Money.ZERO)
-            have(cache1hCreationInputTokens == Money.ZERO)
-            have(cacheReadInputTokens == Money.ZERO)
-        }
-    }
-
-    @Test
-    fun `Usage times Cost should equal Cost times Usage`() {
+    fun `should not change Cost when adding ZERO`() {
         // given
         val cost = Cost {
             inputTokens = Money("0.001")
             outputTokens = Money("0.002")
         }
-        val usage = Usage {
-            inputTokens = 1000
-            outputTokens = 500
-        }
 
         // when
-        val result = usage * cost
+        val result = cost + Cost.ZERO
 
         // then
-        assert(result == cost * usage)
-        result should {
-            have(inputTokens == Money("1"))
-            have(outputTokens == Money("1"))
+        assert(result == cost)
+    }
+
+    @Test
+    fun `should create ZERO Cost instance`() {
+        // given
+        // the predefined instance
+
+        // when
+        val cost = Cost.ZERO
+
+        // then
+        cost should {
+            have(inputTokens == Money.ZERO)
+            have(outputTokens == Money.ZERO)
+            have(cache5mCreationInputTokens == Money.ZERO)
+            have(cache1hCreationInputTokens == Money.ZERO)
+            have(cacheReadInputTokens == Money.ZERO)
+            have(webSearchRequests == Money.ZERO)
         }
     }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@ fun costReport(
     stats: CostWithUsage,
     totalStats: CostWithUsage,
 ): String = ReportTable().apply {
-    row("", "request tokens", "total tokens", "request cost", "total cost")
+    row("", "request", "total", "request cost", "total cost")
     row(
         "input",
         stats.usage.inputTokens,
@@ -37,24 +37,31 @@ fun costReport(
     )
     row(
         "cache 5m write",
-        stats.usage.cacheCreation?.ephemeral5mInputTokens ?: 0,
-        totalStats.usage.cacheCreation?.ephemeral5mInputTokens ?: 0,
+        stats.usage.cache5mCreationInputTokens,
+        totalStats.usage.cache5mCreationInputTokens,
         "$${stats.cost.cache5mCreationInputTokens}",
         "$${totalStats.cost.cache5mCreationInputTokens}"
     )
     row(
         "cache 1h write",
-        stats.usage.cacheCreation?.ephemeral1hInputTokens ?: 0,
-        totalStats.usage.cacheCreation?.ephemeral1hInputTokens ?: 0,
+        stats.usage.cache1hCreationInputTokens,
+        totalStats.usage.cache1hCreationInputTokens,
         "$${stats.cost.cache1hCreationInputTokens}",
         "$${totalStats.cost.cache1hCreationInputTokens}"
     )
     row(
         "cache read",
-        stats.usage.cacheReadInputTokens ?: 0,
-        totalStats.usage.cacheReadInputTokens ?: 0,
+        stats.usage.cacheReadInputTokens,
+        totalStats.usage.cacheReadInputTokens,
         "$${stats.cost.cacheReadInputTokens}",
         "$${totalStats.cost.cacheReadInputTokens}"
+    )
+    row(
+        "web search",
+        stats.usage.webSearchRequests,
+        totalStats.usage.webSearchRequests,
+        "$${stats.cost.webSearchRequests}",
+        "$${totalStats.cost.webSearchRequests}"
     )
     row("", "", "", "", "")
     row("", "", "", "$${stats.cost.total}", "$${totalStats.cost.total}")
@@ -69,7 +76,7 @@ internal class ReportTable {
     }
 
     override fun toString() = buildString {
-        val maxLengths: List<Int> = rows[0].mapIndexed { index, item ->
+        val maxLengths = List(rows[0].size) { index ->
             rows.maxOf {
                 it[index].length
             }

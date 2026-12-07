@@ -22,12 +22,15 @@ import com.xemantic.ai.anthropic.error.AnthropicApiException
 import com.xemantic.ai.anthropic.event.Event
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.message.Message
+import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.message.addCacheBreakpoint
 import com.xemantic.ai.anthropic.message.plusAssign
 import com.xemantic.ai.anthropic.message.toMessageResponse
 import com.xemantic.ai.anthropic.test.fetchSkillText
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.ai.anthropic.test.uniqueSuffix
+import com.xemantic.ai.anthropic.usage.ServiceTier
+import com.xemantic.ai.anthropic.usage.Speed
 import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.should
@@ -186,6 +189,107 @@ class ResponseStreamingTest {
                 have(text == "")
             }
         }
+    }
+
+    @Test
+    fun `should preserve service tier and speed and inference geo of message_start usage`() = runTest {
+        // given
+        // these attributes are reported only in message_start,
+        // and they decide how the response is priced
+        val events = listOf(
+            """
+                {
+                  "type": "message_start",
+                  "message": {
+                    "type": "message",
+                    "id": "msg_test",
+                    "model": "claude-opus-5-5",
+                    "role": "assistant",
+                    "content": [],
+                    "stop_reason": null,
+                    "stop_sequence": null,
+                    "usage": {
+                      "input_tokens": 10,
+                      "output_tokens": 1,
+                      "service_tier": "standard",
+                      "speed": "fast",
+                      "inference_geo": "us"
+                    }
+                  }
+                }
+            """,
+            """
+                {
+                  "type": "message_delta",
+                  "delta": {"stop_reason": "end_turn", "stop_sequence": null},
+                  "usage": {"output_tokens": 5}
+                }
+            """,
+            """{"type": "message_stop"}"""
+        ).map { anthropicJson.decodeFromString<Event>(it) }
+
+        // when
+        val response = events.asFlow().toMessageResponse()
+
+        // then
+        response.usage should {
+            have(inputTokens == 10)
+            have(outputTokens == 5)
+            have(serviceTier == ServiceTier.Standard)
+            have(speed == Speed.Fast)
+            have(inferenceGeo == "us")
+        }
+    }
+
+    @Test
+    fun `should accumulate a stream ending with unknown or missing stop reason`() = runTest {
+        // given
+        val messageStart = """
+            {
+              "type": "message_start",
+              "message": {
+                "type": "message",
+                "id": "msg_test",
+                "model": "claude-opus-5-5",
+                "role": "assistant",
+                "content": [],
+                "stop_reason": null,
+                "stop_sequence": null,
+                "usage": {"input_tokens": 10, "output_tokens": 1}
+              }
+            }
+        """
+        val messageStop = """{"type": "message_stop"}"""
+        val unknownStopReasonEvents = listOf(
+            messageStart,
+            """
+                {
+                  "type": "message_delta",
+                  "delta": {"stop_reason": "compaction", "stop_sequence": null},
+                  "usage": {"output_tokens": 5}
+                }
+            """,
+            messageStop
+        ).map { anthropicJson.decodeFromString<Event>(it) }
+        val missingStopReasonEvents = listOf(
+            messageStart,
+            """
+                {
+                  "type": "message_delta",
+                  "delta": {"stop_reason": null},
+                  "usage": {"output_tokens": 5}
+                }
+            """,
+            messageStop
+        ).map { anthropicJson.decodeFromString<Event>(it) }
+
+        // when
+        val unknownStopReasonResponse = unknownStopReasonEvents.asFlow().toMessageResponse()
+        val missingStopReasonResponse = missingStopReasonEvents.asFlow().toMessageResponse()
+
+        // then
+        assert(unknownStopReasonResponse.stopReason == StopReason.Unknown("compaction"))
+        assert(missingStopReasonResponse.stopReason == null)
     }
 
     @Test

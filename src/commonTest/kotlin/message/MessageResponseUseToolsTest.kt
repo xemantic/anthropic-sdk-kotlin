@@ -54,7 +54,7 @@ class MessageResponseUseToolsTest {
             }
         ),
         model = Model.CLAUDE_SONNET_4_5_20250929.id,
-        stopReason = StopReason.TOOL_USE,
+        stopReason = StopReason.ToolUse,
         stopSequence = null,
         usage = Usage {
             inputTokens = 419
@@ -368,14 +368,14 @@ class MessageResponseUseToolsTest {
     }
 
     @Test
-    fun `should throw exception if response StopReason is other than TOOL_USE`() = runTest {
+    fun `should throw exception if response StopReason is other than ToolUse`() = runTest {
         // given
         val toolbox = Toolbox { /* empty */ }
-        val response = useFooResponse.copy(stopReason = StopReason.END_TURN)
+        val response = useFooResponse.copy(stopReason = StopReason.EndTurn)
         val message = assertFailsWith<IllegalStateException> {
             response.useTools(toolbox)
         }.message
-        assert(message == "You can only use tools if the stopReason is TOOL_USE")
+        assert(message == "You can only use tools if the stopReason is ToolUse")
     }
 
 }

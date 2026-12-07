@@ -58,7 +58,7 @@ class StructuredOutputTest {
         }
 
         response should {
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             have(content.isNotEmpty())
             have(content.any { it is ToolUse })
         }
@@ -104,7 +104,7 @@ class StructuredOutputTest {
         }
 
         response should {
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
             have(content.isNotEmpty())
             have(content.any { it is ToolUse })
         }

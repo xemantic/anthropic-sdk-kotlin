@@ -126,11 +126,11 @@ fun main() = runBlocking {
 
 ### Customizing the HTTP client
 
-Under the hood the SDK uses [ktor](https://ktor.io/)'s `HttpClient`. The `httpClientConfig` block on `Anthropic.Config` is applied last, so it can install additional plugins or layer extra defaults on top of the SDK's own configuration. This is the place to add custom headers (for example `Authorization: Bearer …` when routing through a gateway), tweak timeouts, or attach a custom logger.
+Under the hood the SDK uses [ktor](https://ktor.io/)'s `HttpClient`. You can pass your own client via the `httpClient` property on `Anthropic.Config` — the SDK derives its actual client from it with `HttpClient.config`, adding the required plugins and its defaults, so your instance is not mutated. The settings of your client take precedence over the SDK defaults. This is the place to select a specific engine (e.g. `OkHttp`, or `MockEngine` in tests), add custom headers (for example `Authorization: Bearer …` when routing through a gateway), tweak timeouts, or attach a custom logger.
 
 ```kotlin
 val anthropic = Anthropic {
-    httpClientConfig = {
+    httpClient = HttpClient {
         install(HttpTimeout) {
             requestTimeoutMillis = 60_000
         }
@@ -144,10 +144,13 @@ val anthropic = Anthropic {
 
 Notes:
 
-- Multiple `defaultRequest { }` blocks accumulate in ktor 3.x, so headers added here are appended to the SDK's defaults (`x-api-key`, `anthropic-version`, etc.) rather than replacing them.
-- `apiKey` is still required at construction time and the SDK will always send `x-api-key`. If your gateway only accepts a Bearer token, supply a placeholder `apiKey` and have the gateway strip the unwanted header.
-- For proxies and self-hosted gateways, override the base URL via `apiBase` instead of trying to rewrite it from `httpClientConfig`.
-- Avoid re-installing plugins already set up by the SDK (`SSE`, `ContentNegotiation`, `Logging`, `HttpRequestRetry`) — ktor will fail at install time or silently override SDK behavior.
+- Multiple `defaultRequest { }` blocks accumulate in ktor 3.x, so headers added here are sent together with the SDK's defaults. A header your client sets itself (`Authorization`, `anthropic-version`) is not replaced by the SDK.
+- If your client installs `HttpRequestRetry`, its retry policy is used as it is. Otherwise the SDK retries rate-limited and failed requests up to 5 times with exponential delay.
+- `apiKey` is still required at construction time. It is sent as `Authorization: Bearer <key>`, unless your client sets the `Authorization` header itself. If your gateway reads the key from the `x-api-key` header, add this header in the `defaultRequest` of your client and set `useAuthorizationBearerHeader = false`.
+- For proxies and self-hosted gateways, override the base URL via `baseUrl` instead of trying to rewrite it from the `httpClient`. The path and the query parameters of the `baseUrl` are preserved.
+- The SDK serializes the requests and the responses of the Anthropic API itself, so a `ContentNegotiation` installed in your client does not affect them.
+- If your client installs `Logging`, the headers carrying the API key are sanitized in its output.
+- When a model is specified only by its id (`defaultModel = "..."`, or `model = "..."` in a request) and this id is not the one of a predefined `Model`, e.g. a model of another provider, set `defaultMaxTokens` or `maxTokens` as well. Otherwise 64000 is used, as the output limit of such a model is not known.
 
 ### Using tools
 
@@ -198,7 +201,11 @@ For the reference check equivalent examples in the official Anthropic SDKs:
 
 ### Calculating usage costs
 
-Each `MessageResponse` carries the `Usage` reported by the API. Cost is computed on the caller side — `response.usage * model.cost` for a single response, or accumulate across calls with `costWithUsage += response.usage.pricedBy(model)`. See the [Cost aggregation guide](docs/cost_aggregation.md) for details, including how to share an accumulator across coroutines.
+Each `MessageResponse` carries the `Usage` reported by the API. Cost is computed on the caller side — `model.costOf(response.usage)` for a single response, or accumulate across calls with `costWithUsage += response.usage.pricedBy(model)`. See the [Cost aggregation guide](docs/cost_aggregation.md) for details, including how to share an accumulator across coroutines.
+
+### Migrating from 0.32
+
+See the [migration guide](docs/migrating_to_0.33.md) for the breaking changes of version 0.33.
 
 ## Projects using anthropic-sdk-kotlin
 

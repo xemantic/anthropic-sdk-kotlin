@@ -61,7 +61,7 @@ class ComputerTest {
 
         // then
         response should {
-            have(stopReason == StopReason.TOOL_USE)
+            have(stopReason == StopReason.ToolUse)
         }
 
         // when

@@ -121,9 +121,14 @@ suspend fun Flow<Event>.toMessageResponse(): MessageResponse {
                             ?: startUsage.cacheReadInputTokens
                         cacheCreation = startUsage.cacheCreation
                         serverToolUse = event.usage.serverToolUse ?: startUsage.serverToolUse
+                        // reported only in message_start
+                        serviceTier = startUsage.serviceTier
+                        speed = startUsage.speed
+                        inferenceGeo = startUsage.inferenceGeo
                     },
                     stopReason = event.delta.stopReason,
-                    stopSequence = event.delta.stopSequence
+                    stopSequence = event.delta.stopSequence,
+                    stopDetails = event.delta.stopDetails
                 )
             }
             is MessageStop -> {
