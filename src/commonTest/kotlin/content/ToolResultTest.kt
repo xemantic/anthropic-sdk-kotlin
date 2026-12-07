@@ -17,6 +17,8 @@
 package com.xemantic.ai.anthropic.content
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.message.Message
+import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.sameAsJson
@@ -85,7 +87,7 @@ class ToolResultTest {
         assertFailsWith<IllegalArgumentException> {
             ToolResult {}
         } should {
-            have(message == "toolUseId cannot be null")
+            have(message == "Cannot build ToolResult: missing required properties [toolUseId]")
         }
     }
 
@@ -121,7 +123,7 @@ class ToolResultTest {
             content = listOf(Text("foo"))
             isError = true
             cacheControl = CacheControl.Ephemeral()
-        }.copy() should {
+        }.copy {} should {
             have(toolUseId == "42")
             content!![0] should {
                 be<Text>()
@@ -143,7 +145,7 @@ class ToolResultTest {
             cacheControl = CacheControl.Ephemeral()
         }.copy {
             toolUseId = "43"
-            content = emptyList()
+            content = null
             isError = null
             cacheControl = null
         } should {
@@ -151,6 +153,30 @@ class ToolResultTest {
             have(content == null)
             have(isError == null)
             have(cacheControl == null)
+        }
+    }
+
+    @Test
+    fun `should create ToolResult nested in a Message`() {
+        // given
+        // the + operators cannot be used here: inside a Message block they would
+        // resolve to the Message builder, which the DSL marker reports as an error
+        val message = Message {
+            +ToolResult {
+                toolUseId = "42"
+                content = listOf(Text("foo"), Text("bar"))
+            }
+        }
+
+        // when
+        val content = message.content
+
+        // then
+        assert(content.size == 1)
+        content[0] should {
+            be<ToolResult>()
+            have(toolUseId == "42")
+            have(this.content == listOf(Text("foo"), Text("bar")))
         }
     }
 

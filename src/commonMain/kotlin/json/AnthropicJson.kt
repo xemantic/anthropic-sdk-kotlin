@@ -19,22 +19,26 @@ package com.xemantic.ai.anthropic.json
 import com.xemantic.ai.anthropic.Response
 import com.xemantic.ai.anthropic.batch.MessageBatchResponse
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.cache.CacheControlUnknownSerializer
 import com.xemantic.ai.anthropic.citation.Citation
 import com.xemantic.ai.anthropic.content.*
 import com.xemantic.ai.anthropic.error.ErrorResponse
 import com.xemantic.ai.anthropic.location.UserLocation
+import com.xemantic.ai.anthropic.location.UserLocationUnknownSerializer
 import com.xemantic.ai.anthropic.message.MessageResponse
 import com.xemantic.ai.anthropic.tool.*
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.*
 import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.SerializersModuleBuilder
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 
@@ -49,36 +53,16 @@ private val anthropicSerializersModule = SerializersModule {
     polymorphicDefaultDeserializer(Content::class) { ContentSerializer }
 
     polymorphic(CacheControl::class) {
-        subclass(
-            CacheControl.Ephemeral::class,
-            AdditionalPropertiesSerializer(
-                CacheControl.Ephemeral.serializer()
-            )
-        )
-        subclass(
-            CacheControl.Unknown::class,
-            AdditionalPropertiesSerializer(
-                CacheControl.Unknown.serializer(),
-                removeTypeFromDescriptor = true
-            )
-        )
-        defaultDeserializer {
-            AdditionalPropertiesSerializer(
-                CacheControl.Unknown.serializer()
-            )
-        }
+        subclass(CacheControl.Ephemeral::class)
     }
+    unknownSubtype<CacheControl, CacheControl.Unknown>(CacheControlUnknownSerializer) { it.type }
 
     polymorphic(Source::class) {
-        subclass(Source.Base64::class, AdditionalPropertiesSerializer(Source.Base64.serializer()))
-        subclass(Source.Url::class, AdditionalPropertiesSerializer(Source.Url.serializer()))
-        subclass(Source.Text::class, AdditionalPropertiesSerializer(Source.Text.serializer()))
-        subclass(
-            Source.Unknown::class,
-            AdditionalPropertiesSerializer(Source.Unknown.serializer(), removeTypeFromDescriptor = true)
-        )
-        defaultDeserializer { AdditionalPropertiesSerializer(Source.Unknown.serializer()) }
+        subclass(Source.Base64::class)
+        subclass(Source.Url::class)
+        subclass(Source.Text::class)
     }
+    unknownSubtype<Source, Source.Unknown>(SourceUnknownSerializer) { it.type }
 
     polymorphic(Citation::class) {
         subclass(Citation.CharLocation::class)
@@ -88,13 +72,9 @@ private val anthropicSerializersModule = SerializersModule {
     }
 
     polymorphic(UserLocation::class) {
-        subclass(UserLocation.Approximate::class, AdditionalPropertiesSerializer(UserLocation.Approximate.serializer()))
-        subclass(
-            UserLocation.Unknown::class,
-            AdditionalPropertiesSerializer(UserLocation.Unknown.serializer(), removeTypeFromDescriptor = true)
-        )
-        defaultDeserializer { AdditionalPropertiesSerializer(UserLocation.Unknown.serializer()) }
+        subclass(UserLocation.Approximate::class)
     }
+    unknownSubtype<UserLocation, UserLocation.Unknown>(UserLocationUnknownSerializer) { it.type }
 }
 
 /**
@@ -187,6 +167,28 @@ private fun selectServerToolUseDeserializer(
     )
 }
 
+/**
+ * Serializes a [Text] referenced by its own static type, e.g. in
+ * the `system` property of a message request.
+ *
+ * The `type` discriminator is written only by the [ContentSerializer],
+ * which is not selected when the declared type is [Text] instead of [Content].
+ */
+internal object TextContentSerializer : KSerializer<Text> {
+
+    override val descriptor: SerialDescriptor = Text.serializer().descriptor
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Text
+    ) = ContentSerializer.serialize(encoder, value)
+
+    override fun deserialize(
+        decoder: Decoder
+    ): Text = Text.serializer().deserialize(decoder)
+
+}
+
 object ContentSerializer : KSerializer<Content> {
 
     @OptIn(InternalSerializationApi::class, ExperimentalSerializationApi::class)
@@ -263,7 +265,11 @@ object ContentSerializer : KSerializer<Content> {
                 "Unsupported Content type: $type, element: $tree"
             )
         } as KSerializer<Content>
-        return input.json.decodeFromJsonElement(serializer, tree)
+        // the type is a discriminator, not a property of the content
+        return input.json.decodeFromJsonElement(
+            serializer,
+            JsonObject(tree.jsonObject - "type")
+        )
     }
 
 }
@@ -478,80 +484,59 @@ private fun JsonElement.stringProperty(
     "Missing '$name' attribute in element: $this"
 )).jsonPrimitive.content
 
-private class AdditionalPropertiesSerializer<T : WithAdditionalProperties>(
-    private val serializer: KSerializer<T>,
-    removeTypeFromDescriptor: Boolean = false
-) : KSerializer<T> {
-
-    @OptIn(ExperimentalSerializationApi::class)
-    override val descriptor: SerialDescriptor = if (removeTypeFromDescriptor) {
-        buildClassSerialDescriptor(
-            serialName = serializer.descriptor.serialName
-        ) {
-            val count = serializer.descriptor.elementsCount
-            repeat(count) {
-                serializer.descriptor.apply {
-                    val name = getElementName(it)
-                    if (name != "type") {
-                        element(
-                            elementName = name,
-                            descriptor = getElementDescriptor(it),
-                            annotations = getElementAnnotations(it),
-                            isOptional = isElementOptional(it)
-                        )
-                    }
-                }
-            }
-        }
-    } else {
-        serializer.descriptor
+/**
+ * Registers the [U] as the type representing every subtype of [B] not known
+ * to this SDK, e.g. the one introduced to the API after this SDK was released.
+ *
+ * Such an instance holds its own `type`, which is written as the class
+ * discriminator, in place of a serial name fixed at compile time.
+ */
+private inline fun <reified B : Any, reified U : B> SerializersModuleBuilder.unknownSubtype(
+    serializer: KSerializer<U>,
+    crossinline type: (U) -> String
+) {
+    polymorphicDefaultSerializer(B::class) { value ->
+        if (value is U) {
+            @Suppress("UNCHECKED_CAST")
+            UnknownSubtypeSerializer(type(value), serializer) as SerializationStrategy<B>
+        } else null
     }
+    polymorphicDefaultDeserializer(B::class) { serializer }
+}
 
-    private val transformingSerializer = object : JsonTransformingSerializer<T>(serializer) {
+private class UnknownSubtypeSerializer<T>(
+    type: String,
+    private val serializer: KSerializer<T>
+) : SerializationStrategy<T> {
 
-        override fun transformSerialize(element: JsonElement): JsonElement {
-            return buildJsonObject {
-                element.jsonObject.filter { (name, _) ->
-                    name != "additionalProperties"
-                }.forEach { (key, value) ->
-                    put(key, value)
-                }
-                val props = element.jsonObject["additionalProperties"]
-                if (props != null && props.jsonObject.isNotEmpty()) {
-                    props.jsonObject.forEach { (key, value) ->
-                        put(key, value)
-                    }
-                }
-            }
-        }
-
-        override fun transformDeserialize(element: JsonElement): JsonElement {
-            @OptIn(ExperimentalSerializationApi::class)
-            val knownProperties =
-                descriptor.elementNames.toMutableSet() - "additionalProperties" + "type"
-            val additionalProperties = JsonObject(
-                element.jsonObject.filter { (name, _) ->
-                    !knownProperties.contains(name)
-                }.toMap()
-            )
-            return buildJsonObject {
-                element.jsonObject.forEach { (key, value) ->
-                    put(key, value)
-                }
-                if (additionalProperties.isNotEmpty()) {
-                    put("additionalProperties", additionalProperties)
+    // the type becomes the serial name, so it is written as the class discriminator
+    @OptIn(ExperimentalSerializationApi::class)
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor(
+        serialName = type
+    ) {
+        serializer.descriptor.apply {
+            repeat(elementsCount) {
+                val name = getElementName(it)
+                if (name != "type") {
+                    element(
+                        elementName = name,
+                        descriptor = getElementDescriptor(it),
+                        annotations = getElementAnnotations(it),
+                        isOptional = isElementOptional(it)
+                    )
                 }
             }
         }
-
     }
 
     override fun serialize(encoder: Encoder, value: T) {
-        transformingSerializer.serialize(encoder, value)
-    }
-
-    override fun deserialize(decoder: Decoder): T {
-        return transformingSerializer.deserialize(decoder)
+        val jsonEncoder = encoder as? JsonEncoder ?: throw SerializationException(
+            "Unknown subtype can only be serialized with Json format"
+        )
+        val element = jsonEncoder.json.encodeToJsonElement(serializer, value)
+        jsonEncoder.encodeJsonElement(
+            JsonObject(element.jsonObject - "type")
+        )
     }
 
 }

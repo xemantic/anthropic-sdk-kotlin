@@ -17,6 +17,7 @@
 package com.xemantic.ai.anthropic.content.server
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.content.copy
 import com.xemantic.ai.anthropic.content.Content
 import com.xemantic.ai.anthropic.content.WebFetchServerToolUse
 import com.xemantic.ai.anthropic.json.anthropicJson
@@ -54,7 +55,7 @@ class WebFetchServerToolUseTest {
         assertFailsWith<IllegalArgumentException> {
             WebFetchServerToolUse {}
         } should {
-            have(message == "id cannot be null")
+            have(message == "Cannot build WebFetchServerToolUse: missing required properties [id, input]")
         }
     }
 
@@ -153,7 +154,7 @@ class WebFetchServerToolUseTest {
             id = "tool_abc"
             input = WebFetch.Input(url = "https://original.com")
             cacheControl = CacheControl.Ephemeral()
-        }.copy() should {
+        }.copy {} should {
             have(id == "tool_abc")
             have(name == "web_fetch")
             input should {

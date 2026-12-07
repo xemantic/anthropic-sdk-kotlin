@@ -539,4 +539,77 @@ class MessageRequestTest {
         """.trimIndent()
     }
 
+    @Test
+    fun `should create MessageRequest with metadata`() {
+        // given
+        val request = MessageRequest {
+            +"Hey Claude!?"
+            metadata = Metadata {
+                userId = "user-42"
+            }
+        }
+
+        // when
+        val json = anthropicJson.encodeToString(request)
+
+        // then
+        json sameAsJson """
+            {
+              "model": "claude-sonnet-5-5",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Hey Claude!?"
+                    }
+                  ]
+                }
+              ],
+              "max_tokens": 128000,
+              "metadata": {
+                "user_id": "user-42"
+              }
+            }
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should create MessageRequest with system prompt`() {
+        // given
+        val request = MessageRequest {
+            system("You are a helpful assistant")
+            +"Hey Claude!?"
+        }
+
+        // when
+        val json = anthropicJson.encodeToString(request)
+
+        // then
+        json sameAsJson """
+            {
+              "model": "claude-sonnet-5-5",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Hey Claude!?"
+                    }
+                  ]
+                }
+              ],
+              "max_tokens": 128000,
+              "system": [
+                {
+                  "type": "text",
+                  "text": "You are a helpful assistant"
+                }
+              ]
+            }
+        """.trimIndent()
+    }
+
 }

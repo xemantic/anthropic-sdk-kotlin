@@ -18,21 +18,12 @@ package com.xemantic.ai.anthropic.content
 
 import kotlinx.io.files.Path
 import java.io.File
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
 
-@OptIn(ExperimentalContracts::class)
 @JvmOverloads
 fun Document(
     file: File,
-    block: Document.Builder.() -> Unit = {}
-): Document {
-    contract {
-        callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-    }
-    return Document(
-        Path(file.absolutePath),
-        block
-    )
-}
+    block: DocumentBuilder.() -> Unit = {}
+): Document = Document(
+    Path(file.absolutePath),
+    block
+)

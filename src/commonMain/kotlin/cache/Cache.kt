@@ -16,8 +16,10 @@
 
 package com.xemantic.ai.anthropic.cache
 
-import com.xemantic.ai.anthropic.json.WithAdditionalProperties
 import com.xemantic.ai.anthropic.json.toPrettyJson
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -26,11 +28,18 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 @Serializable
-abstract class CacheControl : WithAdditionalProperties {
+abstract class CacheControl {
 
-    @Serializable
+    /**
+     * The JSON properties not declared by this cache control type.
+     */
+    abstract val additionalProperties: Map<String, JsonElement?>?
+
+    @Serializable(with = CacheControlEphemeralSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("ephemeral")
-    class Ephemeral private constructor(
+    @DataApi
+    class Ephemeral(
         val ttl: TTL? = null,
         override val additionalProperties: Map<String, JsonElement?>? = null
     ) : CacheControl() {
@@ -43,50 +52,41 @@ abstract class CacheControl : WithAdditionalProperties {
             ONE_HOUR(1.hours)
         }
 
-        class Builder : WithAdditionalProperties.Builder() {
-
-            var ttl: TTL? = null
-
-            fun build(): Ephemeral = Ephemeral(
-                ttl = ttl,
-                additionalProperties = additionalProperties
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
-    @Serializable
-    class Unknown private constructor(
+    @Serializable(with = CacheControlUnknownSerializer::class)
+    @KeepGeneratedSerializer
+    @DataApi
+    class Unknown(
         val type: String,
         override val additionalProperties: Map<String, JsonElement?>? = null
     ) : CacheControl() {
 
-        class Builder : WithAdditionalProperties.Builder() {
-
-            var type: String? = null
-
-            fun build(): Unknown = Unknown(
-                type = requireNotNull(type),
-                additionalProperties = additionalProperties
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
     companion object {
 
-        fun Ephemeral(
-            block: Ephemeral.Builder.() -> Unit = {}
-        ): Ephemeral = Ephemeral.Builder().apply(block).build()
-
-        fun Unknown(
-            block: Unknown.Builder.() -> Unit = {}
-        ): Unknown = Unknown.Builder().apply(block).build()
+        /**
+         * Creates the default [Ephemeral] cache control.
+         */
+        fun Ephemeral(): Ephemeral = Ephemeral {}
 
     }
 
     override fun toString(): String = toPrettyJson()
 
 }
+
+object CacheControlEphemeralSerializer : AdditionalPropertiesSerializer<CacheControl.Ephemeral>(
+    CacheControl.Ephemeral.generatedSerializer()
+)
+
+object CacheControlUnknownSerializer : AdditionalPropertiesSerializer<CacheControl.Unknown>(
+    CacheControl.Unknown.generatedSerializer()
+)

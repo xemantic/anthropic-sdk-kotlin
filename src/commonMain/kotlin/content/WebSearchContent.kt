@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,73 +19,41 @@ package com.xemantic.ai.anthropic.content
 import com.xemantic.ai.anthropic.cache.CacheControl
 import com.xemantic.ai.anthropic.json.WebSearchContentSerializer
 import com.xemantic.ai.anthropic.tool.WebSearch
-import kotlinx.serialization.*
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
-class WebSearchServerToolUse private constructor(
+@Serializable(with = WebSearchServerToolUseSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class WebSearchServerToolUse(
     override val id: String,
     override val name: String = "web_search",
     override val input: WebSearch.Input,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : ServerToolUse<WebSearch.Input>() {
 
-    class Builder {
-
-        var id: String? = null
-        var input: WebSearch.Input? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): WebSearchServerToolUse = WebSearchServerToolUse(
-            id = requireNotNull(id) { "id cannot be null" },
-            input = requireNotNull(input) { "input cannot be null" },
-            cacheControl = cacheControl
-        )
-
-    }
-
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): WebSearchServerToolUse {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.id = id
-            it.input = input
-            it.cacheControl = cacheControl
-            block(it)
-        }.build()
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            block: WebSearchServerToolUse.Builder.() -> Unit
-        ): WebSearchServerToolUse {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return WebSearchServerToolUse.Builder().apply(block).build()
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
-@Serializable
+@Serializable(with = WebSearchToolResultSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("web_search_tool_result")
-class WebSearchToolResult private constructor(
+@DataApi
+class WebSearchToolResult(
     @SerialName("tool_use_id")
     val toolUseId: String,
     val content: WebSearchContent,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content() {
 
     @Serializable(with = WebSearchContentSerializer::class)
@@ -124,48 +92,8 @@ class WebSearchToolResult private constructor(
 
     }
 
-    class Builder {
-
-        var toolUseId: String? = null
-        var content: WebSearchContent? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): WebSearchToolResult = WebSearchToolResult(
-            requireNotNull(toolUseId) { "toolUseId cannot be null" },
-            requireNotNull(content) { "content cannot be null" },
-            cacheControl
-        )
-
-    }
-
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): WebSearchToolResult {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.toolUseId = toolUseId
-            it.content = content
-            it.cacheControl = cacheControl
-            block(it)
-        }.build()
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            block: WebSearchToolResult.Builder.() -> Unit
-        ): WebSearchToolResult {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return WebSearchToolResult.Builder().apply(block).build()
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
@@ -178,4 +106,20 @@ data class WebSearchResult(
     val encryptedContent: String,
     @SerialName("page_age")
     val pageAge: String? = null
+)
+
+/**
+ * Keeps the JSON properties not declared by the [WebSearchServerToolUse]
+ * in its [WebSearchServerToolUse.additionalProperties].
+ */
+object WebSearchServerToolUseSerializer : AdditionalPropertiesSerializer<WebSearchServerToolUse>(
+    WebSearchServerToolUse.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [WebSearchToolResult]
+ * in its [WebSearchToolResult.additionalProperties].
+ */
+object WebSearchToolResultSerializer : AdditionalPropertiesSerializer<WebSearchToolResult>(
+    WebSearchToolResult.generatedSerializer()
 )

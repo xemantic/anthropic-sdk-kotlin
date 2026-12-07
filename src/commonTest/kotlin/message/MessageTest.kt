@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2024-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@
 package com.xemantic.ai.anthropic.message
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.cache.Ephemeral
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have

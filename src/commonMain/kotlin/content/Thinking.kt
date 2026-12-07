@@ -17,11 +17,12 @@
 package com.xemantic.ai.anthropic.content
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
+import kotlinx.serialization.json.JsonElement
 
 /**
  * A thinking content block containing Claude's internal reasoning process.
@@ -36,46 +37,20 @@ import kotlin.contracts.contract
  * @property signature Cryptographic signature verifying the thinking content
  * @property cacheControl Cache control for this content block
  */
-@Serializable
+@Serializable(with = ThinkingBlockSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("thinking")
-class ThinkingBlock private constructor(
+@DataApi
+class ThinkingBlock(
     val thinking: String,
     val signature: String?, // technically it cannot be null in the official schema, but Kimi models are returning null here
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content() {
 
-    class Builder {
-        var thinking: String? = null
-        var signature: String? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): ThinkingBlock = ThinkingBlock(
-            thinking = requireNotNull(thinking) { "thinking cannot be null" },
-            signature = signature,
-            cacheControl = cacheControl
-        )
-    }
-
-    fun copy(
-        block: Builder.() -> Unit
-    ): ThinkingBlock = Builder().apply {
-        thinking = this@ThinkingBlock.thinking
-        signature = this@ThinkingBlock.signature
-        cacheControl = this@ThinkingBlock.cacheControl
-    }.apply(block).build()
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: Builder.() -> Unit): ThinkingBlock {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Builder().apply(block).build()
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
@@ -88,42 +63,34 @@ class ThinkingBlock private constructor(
  * @property data The redacted or encrypted thinking data
  * @property cacheControl Cache control for this content block
  */
-@Serializable
+@Serializable(with = RedactedThinkingBlockSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("redacted_thinking")
-class RedactedThinkingBlock private constructor(
+@DataApi
+class RedactedThinkingBlock(
     val data: String,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content() {
 
-    class Builder {
-        var data: String? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): RedactedThinkingBlock = RedactedThinkingBlock(
-            data = requireNotNull(data) { "data cannot be null" },
-            cacheControl = cacheControl
-        )
-    }
-
-    fun copy(
-        block: Builder.() -> Unit
-    ): RedactedThinkingBlock = Builder().apply {
-        data = this@RedactedThinkingBlock.data
-        cacheControl = this@RedactedThinkingBlock.cacheControl
-    }.apply(block).build()
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: Builder.() -> Unit): RedactedThinkingBlock {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Builder().apply(block).build()
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
+/**
+ * Keeps the JSON properties not declared by the [ThinkingBlock]
+ * in its [ThinkingBlock.additionalProperties].
+ */
+object ThinkingBlockSerializer : AdditionalPropertiesSerializer<ThinkingBlock>(
+    ThinkingBlock.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [RedactedThinkingBlock]
+ * in its [RedactedThinkingBlock.additionalProperties].
+ */
+object RedactedThinkingBlockSerializer : AdditionalPropertiesSerializer<RedactedThinkingBlock>(
+    RedactedThinkingBlock.generatedSerializer()
+)

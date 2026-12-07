@@ -152,28 +152,6 @@ class DocumentTest {
     }
 
     @Test
-    fun `should fail to create Document with null path specified in the builder`() {
-        assertFailsWith<IllegalArgumentException> {
-            Document {
-                path = null
-            }
-        } should {
-            have(message == "The path of binary content cannot be null")
-        }
-    }
-
-    @Test
-    fun `should fail to create document with null bytes specified in the builder`() {
-        assertFailsWith<IllegalArgumentException> {
-            Document {
-                bytes = null
-            }
-        } should {
-            have(message == "The bytes of binary content cannot be null")
-        }
-    }
-
-    @Test
     fun `should return string representation of Document`() {
         Document {
             source = Source.Url("https://example.com/document.pdf")
@@ -197,7 +175,7 @@ class DocumentTest {
         Document {
             source = Source.Url("https://example.com/document.pdf")
             cacheControl = CacheControl.Ephemeral()
-        }.copy() should {
+        }.copy {} should {
             source should {
                 be<Source.Url>()
                 have(url == "https://example.com/document.pdf")

@@ -24,6 +24,7 @@ import com.xemantic.ai.anthropic.content.ContentListBuilder
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.content.ToolUse
 import com.xemantic.ai.anthropic.json.StringValueSerializer
+import com.xemantic.ai.anthropic.json.TextContentSerializer
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.json.toPrettyJson
 import com.xemantic.ai.anthropic.output.OutputConfig
@@ -33,6 +34,7 @@ import com.xemantic.ai.anthropic.tool.ToolChoice
 import com.xemantic.ai.anthropic.tool.Toolbox
 import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.kotlin.core.collections.mapLast
+import com.xemantic.kotlin.data.api.DataApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -53,10 +55,20 @@ enum class Role {
 
 }
 
+/**
+ * An object describing metadata about the request.
+ *
+ * @property userId an external identifier for the user who is associated
+ *   with the request. This should be a uuid, hash value, or other opaque
+ *   identifier. Anthropic may use this id to help detect abuse. Do not
+ *   include any identifying information such as name, email address,
+ *   or phone number. The maximal length is 512 characters.
+ */
 @Serializable
-data class Metadata(
+@DataApi
+class Metadata(
     @SerialName("user_id")
-    val userId: String
+    val userId: String? = null
 )
 
 @Serializable
@@ -69,7 +81,7 @@ data class MessageRequest(
     @SerialName("stop_sequences")
     val stopSequences: List<String>?,
     val stream: Boolean?,
-    val system: List<System>?,
+    val system: List<@Serializable(with = TextContentSerializer::class) Text>?,
     val temperature: Double?,
     @SerialName("tool_choice")
     val toolChoice: ToolChoice?,
@@ -107,7 +119,7 @@ data class MessageRequest(
         var stopSequences: List<String> = emptyList()
         var stream: Boolean? = null
             internal set
-        var system: List<System>? = null
+        var system: List<Text>? = null
         /**
          * Sampling parameter, rejected with HTTP 400 by the Anthropic API since
          * the version `2026-10-21`, which is the default. It can be used only with
@@ -170,7 +182,7 @@ data class MessageRequest(
         fun system(
             text: String
         ) {
-            system = listOf(System(text = text))
+            system = listOf(Text { this.text = text })
         }
 
         /**
@@ -288,7 +300,8 @@ class Message private constructor(
 }
 
 @Serializable
-data class System(
+@DataApi
+class System(
     @SerialName("cache_control")
     val cacheControl: CacheControl? = null,
     val type: Type = Type.TEXT,

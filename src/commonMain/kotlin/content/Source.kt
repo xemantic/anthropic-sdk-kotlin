@@ -14,136 +14,122 @@
  * limitations under the License.
  */
 
+@file:OptIn(ExperimentalSerializationApi::class) // for @KeepGeneratedSerializer
+
 package com.xemantic.ai.anthropic.content
 
-import com.xemantic.ai.anthropic.json.WithAdditionalProperties
 import com.xemantic.ai.anthropic.json.toPrettyJson
 import com.xemantic.ai.file.magic.MediaType
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable
-abstract class Source : WithAdditionalProperties { // TODO cross check with official API, spring AI
+abstract class Source { // TODO cross check with official API, spring AI
 
-    @Serializable
+    /**
+     * The JSON properties not declared by this source type.
+     */
+    abstract val additionalProperties: Map<String, JsonElement?>?
+
+    @Serializable(with = SourceBase64Serializer::class)
+    @KeepGeneratedSerializer
     @SerialName("base64")
-    class Base64 private constructor(
+    @DataApi
+    class Base64(
         @SerialName("media_type")
         val mediaType: String,
         val data: String,
         override val additionalProperties: Map<String, JsonElement?>? = null
     ) : Source() {
 
-        class Builder : WithAdditionalProperties.Builder() {
-
-            var data: String? = null
-
-            var mediaType: String? = null
-
-            fun mediaType(type: MediaType) {
-                mediaType = type.mime
-            }
-
-            fun build(): Base64 = Base64(
-                mediaType = requireNotNull(mediaType) { "mediaType cannot be null" },
-                data = requireNotNull(data) { "data cannot be null" },
-                additionalProperties = additionalProperties
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
-    @Serializable
+    @Serializable(with = SourceUrlSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("url")
-    class Url private constructor(
+    @DataApi
+    class Url(
         val url: String,
         override val additionalProperties: Map<String, JsonElement?>? = null
     ) : Source() {
 
-        class Builder : WithAdditionalProperties.Builder() {
-
-            var url: String? = null
-
-            fun build(): Url = Url(
-                url = requireNotNull(url) { "url cannot be null" },
-                additionalProperties = additionalProperties
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
-    @Serializable
+    @Serializable(with = SourceTextSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("text")
-    class Text private constructor(
+    @DataApi
+    class Text(
         @SerialName("media_type")
         val mediaType: String = "text/plain",
         val data: String,
         override val additionalProperties: Map<String, JsonElement?>? = null
     ) : Source() {
 
-        class Builder : WithAdditionalProperties.Builder() {
-
-            var data: String? = null
-
-            fun build(): Text = Text(
-                data = requireNotNull(data) { "data cannot be null" },
-                additionalProperties = additionalProperties
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
-    @Serializable
-    class Unknown private constructor(
+    @Serializable(with = SourceUnknownSerializer::class)
+    @KeepGeneratedSerializer
+    @DataApi
+    class Unknown(
         val type: String,
         override val additionalProperties: Map<String, JsonElement?>? = null
     ) : Source() {
 
-        class Builder : WithAdditionalProperties.Builder() {
-
-            var type: String? = null
-
-            fun build(): Unknown = Unknown(
-                type = requireNotNull(type),
-                additionalProperties = additionalProperties
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
     companion object {
 
-        fun Base64(
-            block: Base64.Builder.() -> Unit
-        ): Base64 = Base64.Builder().apply(block).build()
-
-        fun Url(
-            block: Url.Builder.() -> Unit
-        ): Url = Url.Builder().apply(block).build()
-
         fun Url(
             url: String,
-            block: Url.Builder.() -> Unit = {}
-        ): Url = Url.Builder().also {
-            it.url = url
-            block(it)
-        }.build()
-
-        fun Text(
-            block: Text.Builder.() -> Unit
-        ): Text = Text.Builder().apply(block).build()
-
-        fun Unknown(
-            block: Unknown.Builder.() -> Unit
-        ): Unknown = Unknown.Builder().apply(block).build()
+            block: SourceUrlBuilder.() -> Unit = {}
+        ): Url = Url {
+            this.url = url
+            block()
+        }
 
     }
 
     override fun toString(): String = toPrettyJson()
 
 }
+
+/**
+ * Sets the [SourceBase64Builder.mediaType] from the [MediaType].
+ */
+fun SourceBase64Builder.mediaType(type: MediaType) {
+    mediaType = type.mime
+}
+
+object SourceBase64Serializer : AdditionalPropertiesSerializer<Source.Base64>(
+    Source.Base64.generatedSerializer()
+)
+
+object SourceUrlSerializer : AdditionalPropertiesSerializer<Source.Url>(
+    Source.Url.generatedSerializer()
+)
+
+object SourceTextSerializer : AdditionalPropertiesSerializer<Source.Text>(
+    Source.Text.generatedSerializer()
+)
+
+object SourceUnknownSerializer : AdditionalPropertiesSerializer<Source.Unknown>(
+    Source.Unknown.generatedSerializer()
+)

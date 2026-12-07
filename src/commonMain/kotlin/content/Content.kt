@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2024-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,11 +21,13 @@ import com.xemantic.ai.anthropic.citation.Citation
 import com.xemantic.ai.anthropic.json.ContentSerializer
 import com.xemantic.ai.anthropic.json.toPrettyJson
 import com.xemantic.ai.file.magic.MediaType
+import com.xemantic.kotlin.data.api.DataApiDsl
 import com.xemantic.ai.file.magic.detectMediaType
 import com.xemantic.ai.file.magic.readBytes
 import kotlinx.io.files.Path
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -34,6 +36,11 @@ sealed class Content {
 
     @SerialName("cache_control")
     abstract val cacheControl: CacheControl?
+
+    /**
+     * The JSON properties not declared by this content type.
+     */
+    abstract val additionalProperties: Map<String, JsonElement?>?
 
     override fun toString(): String = toPrettyJson()
 
@@ -72,6 +79,7 @@ interface WithCitations {
  * the [com.xemantic.ai.anthropic.message.Message] or the [ToolResult]
  * building process.
  */
+@DataApiDsl
 abstract class ContentListBuilder {
 
     var content: List<Content> = emptyList()
@@ -90,63 +98,30 @@ abstract class ContentListBuilder {
 
 }
 
-/**
- * Base class for builders of binary content, like
- * [Image] or [Document].
- *
- * @param supportedMediaTypes
- */
-abstract class BinaryContentBuilder(
-    val supportedMediaTypes: Set<MediaType>
-) {
+internal fun Path.toBase64Source(
+    supportedMediaTypes: Set<MediaType>
+): Source.Base64 = try {
+    readBytes().toBase64Source(supportedMediaTypes)
+} catch (e: IllegalArgumentException) {
+    throw IllegalArgumentException(
+        "Unsupported file at path \"$this\": ${e.message}"
+    )
+}
 
-    /**
-     * The [Source] of the content.
-     *
-     * Note: if not set directly, it can be also automatically populated by
-     * setting the [path].
-     */
-    var source: Source? = null
-
-    /**
-     * The path of this binary content being built.
-     *
-     * Note: setting up the [path] will populate the [source].
-     */
-    var path: Path? = null
-        set(value) {
-            val pathToSet = requireNotNull(value) {
-                "The path of binary content cannot be null"
-            }
-            val bytesToSet = pathToSet.readBytes()
-            try {
-                bytes = bytesToSet
-            } catch (e: IllegalArgumentException) {
-                throw IllegalArgumentException(
-                    "Unsupported file at path \"$pathToSet\": ${e.message}"
-                )
-            }
-            field = pathToSet
-        }
-
-    var bytes: ByteArray? = null
-        set(value) {
-            val bytesToSet = requireNotNull(value) {
-                "The bytes of binary content cannot be null"
-            }
-            val type = requireNotNull(bytesToSet.detectMediaType()) {
-                "Cannot detect media type"
-            }
-            require(type in supportedMediaTypes) {
-                "Unsupported media type \"${type.mime}\", " +
-                        "supported: ${supportedMediaTypes.map { "\"${it.mime}\"" }}"
-            }
-            source = Source.Base64 {
-                mediaType = type.mime
-                @OptIn(ExperimentalEncodingApi::class)
-                data = Base64.encode(bytesToSet)
-            }
-            field = bytesToSet
-        }
-
+internal fun ByteArray.toBase64Source(
+    supportedMediaTypes: Set<MediaType>
+): Source.Base64 {
+    val type = requireNotNull(detectMediaType()) {
+        "Cannot detect media type"
+    }
+    require(type in supportedMediaTypes) {
+        "Unsupported media type \"${type.mime}\", " +
+                "supported: ${supportedMediaTypes.map { "\"${it.mime}\"" }}"
+    }
+    val bytes = this
+    return Source.Base64 {
+        mediaType = type.mime
+        @OptIn(ExperimentalEncodingApi::class)
+        data = Base64.encode(bytes)
+    }
 }

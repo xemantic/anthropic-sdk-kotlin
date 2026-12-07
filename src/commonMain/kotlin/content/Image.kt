@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2024-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,35 +17,28 @@
 package com.xemantic.ai.anthropic.content
 
 import com.xemantic.ai.anthropic.cache.CacheControl
-import com.xemantic.ai.anthropic.json.toPrettyJson
 import com.xemantic.ai.file.magic.MediaType
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
 import kotlinx.io.files.Path
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
+@Serializable(with = ImageSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("image")
-class Image private constructor(
+@DataApi
+class Image(
     val source: Source,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content() {
 
-    class Builder : BinaryContentBuilder(
-        supportedMediaTypes = SUPPORTED_MEDIA_TYPES
-    ) {
-
-        var cacheControl: CacheControl? = null
-
-        fun build(): Image = Image(
-            source = requireNotNull(source) { "source cannot be null" },
-            cacheControl = cacheControl
-        )
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
     companion object {
 
@@ -59,71 +52,62 @@ class Image private constructor(
             MediaType.WEBP
         )
 
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            block: Image.Builder.() -> Unit
-        ): Image {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Image.Builder().apply(block).build()
-        }
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            path: String,
-            block: Image.Builder.() -> Unit = {}
-        ): Image {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Image(Path(path), block)
-        }
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            path: Path,
-            block: Image.Builder.() -> Unit = {}
-        ): Image {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Image {
-                this.path = path
-                block(this)
-            }
-        }
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            bytes: ByteArray,
-            block: Image.Builder.() -> Unit = {}
-        ): Image {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Image {
-                this.bytes = bytes
-                block(this)
-            }
-        }
-
     }
-
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): Image {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.source = source
-            it.cacheControl = cacheControl
-            block(it)
-        }.build()
-    }
-
-    override fun toString(): String = toPrettyJson()
 
 }
+
+/**
+ * Creates the [Image] out of the file at the [path].
+ */
+fun Image(
+    path: String,
+    block: ImageBuilder.() -> Unit = {}
+): Image = Image(Path(path), block)
+
+/**
+ * Creates the [Image] out of the file at the [path].
+ */
+fun Image(
+    path: Path,
+    block: ImageBuilder.() -> Unit = {}
+): Image = Image {
+    this.path(path)
+    block()
+}
+
+/**
+ * Creates the [Image] out of the [bytes].
+ */
+fun Image(
+    bytes: ByteArray,
+    block: ImageBuilder.() -> Unit = {}
+): Image = Image {
+    this.bytes(bytes)
+    block()
+}
+
+/**
+ * Populates the [ImageBuilder.source] with the content of the file at the [path].
+ *
+ * @throws IllegalArgumentException if the media type of the file is not supported.
+ */
+fun ImageBuilder.path(path: Path) {
+    source = path.toBase64Source(Image.SUPPORTED_MEDIA_TYPES)
+}
+
+/**
+ * Populates the [ImageBuilder.source] with the [bytes].
+ *
+ * @throws IllegalArgumentException if the media type of the bytes is not supported.
+ */
+fun ImageBuilder.bytes(bytes: ByteArray) {
+    source = bytes.toBase64Source(Image.SUPPORTED_MEDIA_TYPES)
+}
+
+/**
+ * Keeps the JSON properties not declared by the [Image]
+ * in its [Image.additionalProperties].
+ */
+object ImageSerializer : AdditionalPropertiesSerializer<Image>(
+    Image.generatedSerializer()
+)

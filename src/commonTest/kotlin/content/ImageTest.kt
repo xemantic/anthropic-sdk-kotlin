@@ -133,7 +133,7 @@ class ImageTest {
         assertFailsWith<IllegalArgumentException> {
             Image {}
         } should {
-            have(message == "source cannot be null")
+            have(message == "Cannot build Image: missing required properties [source]")
         }
     }
 
@@ -169,29 +169,6 @@ class ImageTest {
     }
 
     @Test
-    fun `should fail to create Image with null path specified in the builder`() {
-        if (isBrowserPlatform) return
-        assertFailsWith<IllegalArgumentException> {
-            Image {
-                path = null
-            }
-        } should {
-            have(message == "The path of binary content cannot be null")
-        }
-    }
-
-    @Test
-    fun `should fail to create image with null bytes specified in the builder`() {
-        assertFailsWith<IllegalArgumentException> {
-            Image {
-                bytes = null
-            }
-        } should {
-            have(message == "The bytes of binary content cannot be null")
-        }
-    }
-
-    @Test
     fun `should return string representation of Image`() {
         Image {
             source = Source.Base64 {
@@ -201,6 +178,7 @@ class ImageTest {
             cacheControl = CacheControl.Ephemeral()
         }.toString() sameAsJson """
             {
+              "type": "image",
               "source": {
                 "type": "base64",
                 "media_type": "image/png",
@@ -221,7 +199,7 @@ class ImageTest {
                 data = TEST_IMAGE
             }
             cacheControl = CacheControl.Ephemeral()
-        }.copy() should {
+        }.copy {} should {
             source should {
                 be<Source.Base64>()
                 have(mediaType == MediaType.PNG.mime)

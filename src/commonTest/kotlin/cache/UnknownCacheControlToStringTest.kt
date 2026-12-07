@@ -16,8 +16,8 @@
 
 package com.xemantic.ai.anthropic.cache
 
-import com.xemantic.ai.anthropic.json.set
 import com.xemantic.kotlin.test.sameAsJson
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 
 class UnknownCacheControlToStringTest {
@@ -26,7 +26,9 @@ class UnknownCacheControlToStringTest {
     fun `should return pretty toString JSON of Unknown CacheControl`() {
         CacheControl.Unknown {
             type = "persistent"
-            additionalProperties["max_storage"] = 100000
+            additionalProperties = mapOf(
+                "max_storage" to JsonPrimitive(100000)
+            )
         }.toString() sameAsJson """
             {
               "type": "persistent",

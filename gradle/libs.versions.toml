@@ -10,6 +10,7 @@ ktor = "3.6.2"
 asm = "9.9.1"
 ## xemantic
 xemanticKotlinCore = "0.9.0"
+xemanticKotlinDataApi = "0.5.0"
 xemanticKotlinTest = "1.18.0"
 xemanticAiToolSchema = "1.2.0"
 xemanticAiMoney = "0.2"
@@ -18,11 +19,12 @@ xemanticAiFileMagic = "0.4.0"
 slf4j = "2.0.20"
 logback = "1.6.8"
 ## plugins
+kspPlugin = "2.3.15"
 versionCatalogUpdatePlugin = "1.1.2"
 dokkaPlugin = "2.3.0"
 mavenPublishPlugin = "0.37.0"
 jreleaserPlugin = "1.27.0"
-xemanticConventionsPlugin = "0.7.1"
+xemanticConventionsPlugin = "0.8.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -31,6 +33,7 @@ kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 # xemantic
 xemantic-kotlin-core = { module = "com.xemantic.kotlin:xemantic-kotlin-core", version.ref = "xemanticKotlinCore" }
+xemantic-kotlin-data-api-json = { module = "com.xemantic.kotlin:xemantic-kotlin-data-api-json", version.ref = "xemanticKotlinDataApi" }
 xemantic-kotlin-test = { module = "com.xemantic.kotlin:xemantic-kotlin-test", version.ref = "xemanticKotlinTest" }
 xemantic-ai-tool-schema = { module = "com.xemantic.ai:xemantic-ai-tool-schema", version.ref = "xemanticAiToolSchema" }
 xemantic-ai-money = { module = "com.xemantic.ai:xemantic-ai-money", version.ref = "xemanticAiMoney" }
@@ -51,6 +54,8 @@ ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-plugin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-plugin-power-assert = { id = "org.jetbrains.kotlin.plugin.power-assert", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "kspPlugin" }
+xemantic-kotlin-data-api = { id = "com.xemantic.kotlin.data.api", version.ref = "xemanticKotlinDataApi" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokkaPlugin" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublishPlugin" }
 version-catalog-update = { id = "nl.littlerobots.version-catalog-update", version.ref = "versionCatalogUpdatePlugin" }

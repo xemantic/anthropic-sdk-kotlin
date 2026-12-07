@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2024-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,37 +19,29 @@ package com.xemantic.ai.anthropic.content
 import com.xemantic.ai.anthropic.cache.CacheControl
 import com.xemantic.ai.anthropic.citation.Citation
 import com.xemantic.ai.file.magic.MediaType
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
 import kotlinx.io.files.Path
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
+@Serializable(with = DocumentSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("document")
-class Document private constructor(
+@DataApi
+class Document(
     val source: Source,
     val title: String? = null,
     @SerialName("cache_control")
     override val cacheControl: CacheControl? = null,
-    override val citations: List<Citation>? = null
+    override val citations: List<Citation>? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content(), WithCitations {
 
-    class Builder : BinaryContentBuilder(
-        supportedMediaTypes = SUPPORTED_MEDIA_TYPES
-    ) {
-
-        var title: String? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): Document = Document(
-            title = title,
-            source = requireNotNull(source),
-            cacheControl = cacheControl
-        )
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
     companion object {
 
@@ -60,69 +52,62 @@ class Document private constructor(
             MediaType.PDF, MediaType.TEXT
         )
 
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            block: Document.Builder.() -> Unit
-        ): Document {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Document.Builder().apply(block).build()
-        }
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            path: String,
-            block: Document.Builder.() -> Unit = {}
-        ): Document {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Document(Path(path), block)
-        }
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            path: Path,
-            block: Document.Builder.() -> Unit = {}
-        ): Document {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Document {
-                this.path = path
-                block(this)
-            }
-        }
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            bytes: ByteArray,
-            block: Document.Builder.() -> Unit = {}
-        ): Document {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Document {
-                this.bytes = bytes
-                block(this)
-            }
-        }
-
-    }
-
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): Document {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.source = source
-            it.cacheControl = cacheControl
-            block(it)
-        }.build()
     }
 
 }
+
+/**
+ * Creates the [Document] out of the file at the [path].
+ */
+fun Document(
+    path: String,
+    block: DocumentBuilder.() -> Unit = {}
+): Document = Document(Path(path), block)
+
+/**
+ * Creates the [Document] out of the file at the [path].
+ */
+fun Document(
+    path: Path,
+    block: DocumentBuilder.() -> Unit = {}
+): Document = Document {
+    this.path(path)
+    block()
+}
+
+/**
+ * Creates the [Document] out of the [bytes].
+ */
+fun Document(
+    bytes: ByteArray,
+    block: DocumentBuilder.() -> Unit = {}
+): Document = Document {
+    this.bytes(bytes)
+    block()
+}
+
+/**
+ * Populates the [DocumentBuilder.source] with the content of the file at the [path].
+ *
+ * @throws IllegalArgumentException if the media type of the file is not supported.
+ */
+fun DocumentBuilder.path(path: Path) {
+    source = path.toBase64Source(Document.SUPPORTED_MEDIA_TYPES)
+}
+
+/**
+ * Populates the [DocumentBuilder.source] with the [bytes].
+ *
+ * @throws IllegalArgumentException if the media type of the bytes is not supported.
+ */
+fun DocumentBuilder.bytes(bytes: ByteArray) {
+    source = bytes.toBase64Source(Document.SUPPORTED_MEDIA_TYPES)
+}
+
+/**
+ * Keeps the JSON properties not declared by the [Document]
+ * in its [Document.additionalProperties].
+ */
+object DocumentSerializer : AdditionalPropertiesSerializer<Document>(
+    Document.generatedSerializer()
+)

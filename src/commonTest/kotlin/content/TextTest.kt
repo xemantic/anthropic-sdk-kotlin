@@ -17,10 +17,12 @@
 package com.xemantic.ai.anthropic.content
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.sameAsJson
 import com.xemantic.kotlin.test.should
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
@@ -41,7 +43,7 @@ class TextTest {
         assertFailsWith<IllegalArgumentException> {
             Text {}
         } should {
-            have(message == "text cannot be null")
+            have(message == "Cannot build Text: missing required properties [text]")
         }
     }
 
@@ -50,7 +52,7 @@ class TextTest {
         Text {
             text = "foo"
             cacheControl = CacheControl.Ephemeral()
-        }.copy() should {
+        }.copy {} should {
             have(text == "foo")
             cacheControl should {
                 be<CacheControl.Ephemeral>()
@@ -69,6 +71,72 @@ class TextTest {
         } should {
             have(text == "bar")
             have(cacheControl == null)
+        }
+    }
+
+    @Test
+    fun `should serialize Text with additional properties`() {
+        // given
+        val text = Text {
+            text = "foo"
+            additionalProperties = mapOf(
+                "priority" to JsonPrimitive("high")
+            )
+        }
+
+        // when
+        val json = anthropicJson.encodeToString<Content>(text)
+
+        // then
+        json sameAsJson """
+            {
+              "type": "text",
+              "text": "foo",
+              "priority": "high"
+            }
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should deserialize Text with additional properties`() {
+        // given
+        val json = """
+            {
+              "type": "text",
+              "text": "foo",
+              "priority": "high"
+            }
+        """.trimIndent()
+
+        // when
+        val content = anthropicJson.decodeFromString<Content>(json)
+
+        // then
+        content should {
+            be<Text>()
+            have(text == "foo")
+            have(additionalProperties == mapOf("priority" to JsonPrimitive("high")))
+        }
+    }
+
+    @Test
+    fun `should deserialize Text without additional properties`() {
+        // given
+        val json = """
+            {
+              "type": "text",
+              "text": "foo"
+            }
+        """.trimIndent()
+
+        // when
+        val content = anthropicJson.decodeFromString<Content>(json)
+
+        // then
+        content should {
+            be<Text>()
+            have(text == "foo")
+            have(additionalProperties == null)
         }
     }
 
