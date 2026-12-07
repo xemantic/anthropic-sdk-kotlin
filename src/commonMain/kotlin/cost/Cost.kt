@@ -38,7 +38,8 @@ class Cost internal constructor(
     val cache5mCreationInputTokens: Money,
     val cache1hCreationInputTokens: Money,
     val cacheReadInputTokens: Money,
-    val webSearchRequests: Money
+    // has a default, so that costs serialized before this category was added can still be read
+    val webSearchRequests: Money = Money.ZERO
 ) {
 
     /**

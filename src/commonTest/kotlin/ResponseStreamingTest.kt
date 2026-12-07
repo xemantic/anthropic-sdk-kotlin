@@ -28,6 +28,8 @@ import com.xemantic.ai.anthropic.message.toMessageResponse
 import com.xemantic.ai.anthropic.test.fetchSkillText
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.ai.anthropic.test.uniqueSuffix
+import com.xemantic.ai.anthropic.usage.ServiceTier
+import com.xemantic.ai.anthropic.usage.Speed
 import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.should
@@ -185,6 +187,56 @@ class ResponseStreamingTest {
             (this[1] as Text) should {
                 have(text == "")
             }
+        }
+    }
+
+    @Test
+    fun `should preserve service tier, speed and inference geo of message_start usage`() = runTest {
+        // given
+        // these attributes are reported only in message_start,
+        // and they decide how the response is priced
+        val events = listOf(
+            """
+                {
+                  "type": "message_start",
+                  "message": {
+                    "type": "message",
+                    "id": "msg_test",
+                    "model": "claude-opus-5-5",
+                    "role": "assistant",
+                    "content": [],
+                    "stop_reason": null,
+                    "stop_sequence": null,
+                    "usage": {
+                      "input_tokens": 10,
+                      "output_tokens": 1,
+                      "service_tier": "standard",
+                      "speed": "fast",
+                      "inference_geo": "us"
+                    }
+                  }
+                }
+            """,
+            """
+                {
+                  "type": "message_delta",
+                  "delta": {"stop_reason": "end_turn", "stop_sequence": null},
+                  "usage": {"output_tokens": 5}
+                }
+            """,
+            """{"type": "message_stop"}"""
+        ).map { anthropicJson.decodeFromString<Event>(it) }
+
+        // when
+        val response = events.asFlow().toMessageResponse()
+
+        // then
+        response.usage should {
+            have(inputTokens == 10)
+            have(outputTokens == 5)
+            have(serviceTier == ServiceTier.Standard)
+            have(speed == Speed.Fast)
+            have(inferenceGeo == "us")
         }
     }
 

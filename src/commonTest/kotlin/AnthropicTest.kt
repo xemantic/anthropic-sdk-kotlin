@@ -76,8 +76,9 @@ class AnthropicTest {
         // when
         val response = anthropic.messages.create {
             +"Hello World! What's your name?"
+            model = Model.CLAUDE_HAIKU_4_5_20251001.id
             topK = 40
-            temperature = 0.3
+            temperature = 0.3 // topP and temperature cannot be set together on current models
         }
 
         // then
@@ -106,8 +107,9 @@ class AnthropicTest {
         // when
         val response = anthropic.messages.create {
             +"Hello World! What's your name?"
+            model = Model.CLAUDE_HAIKU_4_5_20251001.id
             topK = 40
-            topP = 0.7
+            topP = 0.7 // topP and temperature cannot be set together on current models
         }
 
         // then
@@ -279,9 +281,7 @@ class AnthropicTest {
             httpClient = HttpClient(MockEngine {
                 requestCount++
                 respondMessage()
-            }) {
-                installAnthropic(this@Anthropic)
-            }
+            })
         }
 
         // when
@@ -311,7 +311,6 @@ class AnthropicTest {
                 }
                 respondMessage()
             }) {
-                installAnthropic(this@Anthropic)
                 defaultRequest {
                     header("Authorization", "Bearer custom-token")
                     header("X-Custom-Header", "custom-value")
@@ -330,6 +329,47 @@ class AnthropicTest {
         }
     }
 
+    @Test
+    fun `should send multiple betas as a comma-separated anthropic-beta header`() = runTest {
+        // given
+        var betaHeader: String? = null
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            +Anthropic.Beta.WEB_SEARCH_2025_03_05
+            +Anthropic.Beta.WEB_FETCH_2025_09_10
+            httpClient = HttpClient(MockEngine { request ->
+                betaHeader = request.headers["anthropic-beta"]
+                respondMessage()
+            })
+        }
+
+        // when
+        anthropic.messages.create { +"Hi" }
+
+        // then
+        assert(betaHeader == "web-search-2025-03-05,web-fetch-2025-09-10")
+    }
+
+    @Test
+    fun `should fall back to API key from the environment when apiKey is set to null`() = runTest {
+        // given
+        var apiKeyHeader: String? = null
+        val anthropic = Anthropic {
+            apiKey = null
+            httpClient = HttpClient(MockEngine { request ->
+                apiKeyHeader = request.headers["x-api-key"]
+                respondMessage()
+            })
+        }
+
+        // when
+        anthropic.messages.create { +"Hi" }
+
+        // then
+        assert(apiKeyHeader != null)
+        assert(apiKeyHeader == envApiKey)
+    }
+
     private suspend fun captureMessagesRequestUrl(
         anthropicBaseUrl: String? = null
     ): String {
@@ -342,9 +382,7 @@ class AnthropicTest {
             httpClient = HttpClient(MockEngine { request ->
                 capturedUrl = request.url.toString()
                 respondMessage()
-            }) {
-                installAnthropic(this@Anthropic)
-            }
+            })
         }
         anthropic.messages.create { +"Hi" }
         return capturedUrl!!

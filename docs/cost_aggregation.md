@@ -52,6 +52,12 @@ val model = Model(
 If the provider charges by rules of its own, or reports `Usage` differently (e.g. cached tokens included in `input_tokens`), implement `Pricing`:
 
 ```kotlin
+val rates = Rates {
+    inputTokens = "0.60".dollarsPerMillion
+    outputTokens = "2.50".dollarsPerMillion
+    cacheReadInputTokens = "0.15".dollarsPerMillion
+}
+
 val pricing = Pricing { usage ->
     val cached = usage.cacheReadInputTokens ?: 0
     Cost {
@@ -164,7 +170,7 @@ val response = anthropic.messages
         +"Write me a haiku."
     }
     .toMessageResponse()
-costWithUsage += response.usage.pricedBy(model)
+costWithUsage += response.usage.pricedBy(haiku)
 ```
 
 If you need to react to events as they arrive (for token-by-token UI updates) and still want the final usage, tap the flow with `onEach { ... }` before calling `toMessageResponse()`.

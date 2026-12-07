@@ -32,14 +32,22 @@ class RatesTest {
 
     @Test
     fun `should create Rates with all the rates specified`() {
-        Rates {
-            inputTokens = Money("0.001")
-            outputTokens = Money("0.002")
+        // given
+        val input = Money("0.001")
+        val output = Money("0.002")
+
+        // when
+        val rates = Rates {
+            inputTokens = input
+            outputTokens = output
             cache5mCreationInputTokens = Money("0.00025")
             cache1hCreationInputTokens = Money("0.0003")
             cacheReadInputTokens = Money("0.0005")
             webSearchRequests = Money("0.02")
-        } should {
+        }
+
+        // then
+        rates should {
             have(inputTokens == Money("0.001"))
             have(outputTokens == Money("0.002"))
             have(cache5mCreationInputTokens == Money("0.00025"))
@@ -54,10 +62,18 @@ class RatesTest {
      */
     @Test
     fun `should derive cache and web search rates when they are not specified`() {
-        Rates {
-            inputTokens = Money("0.001")
-            outputTokens = Money("0.002")
-        } should {
+        // given
+        val input = Money("0.001")
+        val output = Money("0.002")
+
+        // when
+        val rates = Rates {
+            inputTokens = input
+            outputTokens = output
+        }
+
+        // then
+        rates should {
             have(inputTokens == Money("0.001"))
             have(outputTokens == Money("0.002"))
             have(cache5mCreationInputTokens == Money("0.00125"))
@@ -69,9 +85,16 @@ class RatesTest {
 
     @Test
     fun `should fail to create Rates without input and output rates`() {
-        assertFails {
-            Rates {}
-        } should {
+        // given
+        val emptyBlock: Rates.Builder.() -> Unit = {}
+
+        // when
+        val failure = assertFails {
+            Rates(emptyBlock)
+        }
+
+        // then
+        failure should {
             have(message == "inputTokens cannot be null")
         }
     }

@@ -246,9 +246,9 @@ kotlin {
                 api(libs.xemantic.kotlin.core)
                 implementation(libs.kotlinx.serialization.core)
                 implementation(libs.kotlinx.serialization.json)
-                implementation(libs.ktor.client.core)
+                api(libs.ktor.client.core) // HttpClient is exposed in Anthropic.Config
                 implementation(libs.ktor.client.content.negotiation)
-                implementation(libs.ktor.client.logging)
+                api(libs.ktor.client.logging) // LogLevel is exposed in Anthropic.Config
                 implementation(libs.ktor.serialization.kotlinx.json)
             }
         }

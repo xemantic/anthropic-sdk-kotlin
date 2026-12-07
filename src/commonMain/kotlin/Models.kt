@@ -235,7 +235,7 @@ data class Model(
                     outputTokens = "10".dollarsPerMillion
                 }
             ),
-            cacheMinTokens = 512
+            cacheMinTokens = 1024
         )
 
         val CLAUDE_HAIKU_5_5 = Model(

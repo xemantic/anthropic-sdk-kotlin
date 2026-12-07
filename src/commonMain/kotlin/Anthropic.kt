@@ -71,10 +71,11 @@ fun Anthropic(
     }
 
     val config = Anthropic.Config().apply(block)
-    val apiKey = if (config.apiKey != null) config.apiKey else envApiKey
-    if (apiKey == null) {
-        throw AnthropicConfigException(missingApiKeyMessage)
-    }
+    // the environment is consulted only if the key was not provided explicitly,
+    // and the resolved key is written back, as the HTTP client reads it from the config
+    config.apiKey = config.apiKey
+        ?: envApiKey
+        ?: throw AnthropicConfigException(missingApiKeyMessage)
 
     return Anthropic(
         config = config,
@@ -88,7 +89,11 @@ class Anthropic internal constructor(
 ) {
 
     class Config {
-        var apiKey: String? = envApiKey
+        /**
+         * The API key. If not specified, the `ANTHROPIC_API_KEY`
+         * environment variable is used, where the platform has one.
+         */
+        var apiKey: String? = null
         var anthropicVersion: String = DEFAULT_ANTHROPIC_VERSION
         var anthropicBeta: List<String> = emptyList()
         var baseUrl: String = ANTHROPIC_API_BASE_URL
@@ -136,7 +141,9 @@ class Anthropic internal constructor(
             anthropicBeta += this.id
         }
 
-        fun httpClient(): HttpClient = httpClient ?: HttpClient {
+        fun httpClient(): HttpClient = httpClient?.config {
+            installAnthropic(this@Config)
+        } ?: HttpClient {
             installAnthropic(this@Config)
         }
 
@@ -294,7 +301,7 @@ fun HttpClientConfig<*>.installAnthropic(
         }
         header("anthropic-version", config.anthropicVersion)
         if (config.anthropicBeta.isNotEmpty()) {
-            header("anthropic-beta", config.anthropicBeta.joinToString())
+            header("anthropic-beta", config.anthropicBeta.joinToString(","))
         }
         if (config.directBrowserAccess) {
             header("anthropic-dangerous-direct-browser-access", true)
