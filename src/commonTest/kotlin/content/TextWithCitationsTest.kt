@@ -229,7 +229,7 @@ class TextWithCitationsTest {
             )
         }
 
-        val copied = original.copy()
+        val copied = original.copy {}
 
         copied should {
             have(text == "Original text")

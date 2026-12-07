@@ -17,6 +17,7 @@
 package com.xemantic.ai.anthropic.content.server
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.content.copy
 import com.xemantic.ai.anthropic.content.Content
 import com.xemantic.ai.anthropic.content.WebSearchResult
 import com.xemantic.ai.anthropic.content.WebSearchToolResult
@@ -244,7 +245,7 @@ class WebSearchToolResultTest {
         )
 
         // when
-        val copy = original.copy()
+        val copy = original.copy {}
 
         // then
         copy should {

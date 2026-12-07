@@ -16,10 +16,10 @@
 
 package com.xemantic.ai.anthropic.cache
 
-import com.xemantic.ai.anthropic.json.set
 import com.xemantic.kotlin.test.sameAsJson
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 
 class EphemeralCacheControlToStringTest {
@@ -36,14 +36,16 @@ class EphemeralCacheControlToStringTest {
     @Test
     fun `should return pretty toString JSON of Ephemeral CacheControl with additional properties`() {
         CacheControl.Ephemeral {
-            additionalProperties["booleanProperty"] = true
-            additionalProperties["intProperty"] = 42
-            additionalProperties["doubleProperty"] = 1234.5678
-            additionalProperties["stringProperty"] = "foo"
-            additionalProperties["objectProperty"] = buildJsonObject {
-                put("foo", "bar")
-            }
-            additionalProperties["nullProperty"] = null
+            additionalProperties = mapOf(
+                "booleanProperty" to JsonPrimitive(true),
+                "intProperty" to JsonPrimitive(42),
+                "doubleProperty" to JsonPrimitive(1234.5678),
+                "stringProperty" to JsonPrimitive("foo"),
+                "objectProperty" to buildJsonObject {
+                    put("foo", "bar")
+                },
+                "nullProperty" to null
+            )
         }.toString() sameAsJson """
             {
               "type": "ephemeral",

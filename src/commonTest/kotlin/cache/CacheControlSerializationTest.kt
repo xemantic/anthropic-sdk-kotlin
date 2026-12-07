@@ -17,7 +17,7 @@
 package com.xemantic.ai.anthropic.cache
 
 import com.xemantic.ai.anthropic.json.anthropicJson
-import com.xemantic.ai.anthropic.json.set
+import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.sameAsJson
@@ -46,14 +46,16 @@ class CacheControlSerializationTest {
         anthropicJson.encodeToString(
             serializer = CacheControl.serializer(),
             value = CacheControl.Ephemeral {
-                additionalProperties["booleanProperty"] = true
-                additionalProperties["intProperty"] = 42
-                additionalProperties["doubleProperty"] = 1234.5678
-                additionalProperties["stringProperty"] = "foo"
-                additionalProperties["objectProperty"] = buildJsonObject {
-                    put("foo", "bar")
-                }
-                additionalProperties["nullProperty"] = null
+                additionalProperties = mapOf(
+                    "booleanProperty" to JsonPrimitive(true),
+                    "intProperty" to JsonPrimitive(42),
+                    "doubleProperty" to JsonPrimitive(1234.5678),
+                    "stringProperty" to JsonPrimitive("foo"),
+                    "objectProperty" to buildJsonObject {
+                        put("foo", "bar")
+                    },
+                    "nullProperty" to null
+                )
             }
         ) sameAsJson """
             {
@@ -168,7 +170,9 @@ class CacheControlSerializationTest {
             serializer = CacheControl.serializer(),
             value = CacheControl.Unknown {
                 type = "persistent"
-                additionalProperties["foo"] = "bar"
+                additionalProperties = mapOf(
+                    "foo" to JsonPrimitive("bar")
+                )
             }
         ) sameAsJson """
             {
@@ -184,7 +188,9 @@ class CacheControlSerializationTest {
             serializer = CacheControl.serializer(),
             value = CacheControl.Unknown {
                 type = "persistent"
-                additionalProperties["foo"] = "bar"
+                additionalProperties = mapOf(
+                    "foo" to JsonPrimitive("bar")
+                )
             }
         ) sameAsJson """
             {
@@ -225,6 +231,27 @@ class CacheControlSerializationTest {
                 have(this["max_storage"] == JsonPrimitive(10000))
             }
         }
+    }
+
+    @Test
+    fun `should serialize unknown CacheControl with a single type property`() {
+        // given
+        val cacheControl = CacheControl.Unknown {
+            type = "persistent"
+            additionalProperties = mapOf(
+                "foo" to JsonPrimitive("bar")
+            )
+        }
+
+        // when
+        val json = anthropicJson.encodeToString(
+            serializer = CacheControl.serializer(),
+            value = cacheControl
+        )
+
+        // then
+        // sameAsJson would not detect the type written twice
+        assert(json == """{"type":"persistent","foo":"bar"}""")
     }
 
 }

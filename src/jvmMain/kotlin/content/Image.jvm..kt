@@ -18,21 +18,12 @@ package com.xemantic.ai.anthropic.content
 
 import kotlinx.io.files.Path
 import java.io.File
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
 
-@OptIn(ExperimentalContracts::class)
 @JvmOverloads
 fun Image(
     file: File,
-    block: Image.Builder.() -> Unit = {}
-): Image {
-    contract {
-        callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-    }
-    return Image(
-        Path(file.absolutePath),
-        block
-    )
-}
+    block: ImageBuilder.() -> Unit = {}
+): Image = Image(
+    Path(file.absolutePath),
+    block
+)

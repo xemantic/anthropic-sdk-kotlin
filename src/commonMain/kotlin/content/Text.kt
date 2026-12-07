@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2024-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,77 +18,48 @@ package com.xemantic.ai.anthropic.content
 
 import com.xemantic.ai.anthropic.cache.CacheControl
 import com.xemantic.ai.anthropic.citation.Citation
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
+@Serializable(with = TextSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("text")
-class Text private constructor(
+@DataApi
+class Text(
     val text: String,
     @SerialName("cache_control")
     override val cacheControl: CacheControl? = null,
-    override val citations: List<Citation>? = null
+    override val citations: List<Citation>? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content(), WithCitations {
 
-    class Builder {
-
-        var text: String? = null
-        var cacheControl: CacheControl? = null
-        var citations: List<Citation>? = null
-
-        fun build(): Text = Text(
-            requireNotNull(text) { "text cannot be null" },
-            cacheControl,
-            citations
-        )
-
-    }
-
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): Text {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.text = text
-            it.cacheControl = cacheControl
-            it.citations = citations
-            block(it)
-
-        }.build()
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            block: Text.Builder.() -> Unit
-        ): Text {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Text.Builder().apply(block).build()
-        }
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            text: String,
-            block: Text.Builder.() -> Unit = {}
-        ): Text {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Text {
-                this.text = text
-                block(this)
-            }
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
+
+/**
+ * Creates the [Text] content out of the [text].
+ *
+ * @param text the text.
+ * @param block the optional configuration of the remaining properties.
+ */
+fun Text(
+    text: String,
+    block: TextBuilder.() -> Unit = {}
+): Text = Text {
+    this.text = text
+    block()
+}
+
+/**
+ * Keeps the JSON properties not declared by the [Text]
+ * in its [Text.additionalProperties].
+ */
+object TextSerializer : AdditionalPropertiesSerializer<Text>(
+    Text.generatedSerializer()
+)

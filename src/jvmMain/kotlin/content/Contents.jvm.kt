@@ -25,20 +25,20 @@ class Contents private constructor() {
 
         @JvmStatic
         fun text(
-            builder: Consumer<Text.Builder>
-        ): Text = Text.Builder().also {
-            builder.accept(it)
-        }.build()
+            builder: Consumer<TextBuilder>
+        ): Text = Text {
+            builder.accept(this)
+        }
 
         @JvmStatic
         @JvmOverloads
         fun text(
             text: String,
-            builder: Consumer<Text.Builder> = noOpConsumer()
-        ): Text = Text.Builder().also {
-            it.text = text
-            builder.accept(it)
-        }.build()
+            builder: Consumer<TextBuilder> = noOpConsumer()
+        ): Text = Text {
+            this.text = text
+            builder.accept(this)
+        }
     }
 
 }

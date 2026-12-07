@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,6 @@
 package com.xemantic.ai.anthropic.content
 
 import com.xemantic.ai.anthropic.json.anthropicJson
-import com.xemantic.ai.anthropic.json.set
 import com.xemantic.ai.file.magic.MediaType
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
@@ -33,7 +32,9 @@ class SourceTest {
         val source = Source.Base64 {
             data = "foo"
             mediaType(MediaType.PNG)
-            additionalProperties["bar"] = "buzz"
+            additionalProperties = mapOf(
+                "bar" to JsonPrimitive("buzz")
+            )
         }
         anthropicJson.encodeToString<Source>(source) sameAsJson """
             {
@@ -65,7 +66,7 @@ class SourceTest {
             be<Source.Base64>()
             have(mediaType == MediaType.PNG.mime)
             have(data == "foo")
-            have(additionalProperties != null && additionalProperties.isNotEmpty())
+            have(!additionalProperties.isNullOrEmpty())
             have(additionalProperties!!["bar"] == JsonPrimitive("buzz"))
         }
     }
@@ -84,7 +85,9 @@ class SourceTest {
     @Test
     fun `should create URL Source with additional properties`() {
         val source = Source.Url("https://example.com/image.png") {
-            additionalProperties["bar"] = "buzz"
+            additionalProperties = mapOf(
+                "bar" to JsonPrimitive("buzz")
+            )
         }
         anthropicJson.encodeToString<Source>(source) sameAsJson """
             {
@@ -99,7 +102,9 @@ class SourceTest {
     fun `should create URL Source with url passed in builder and with additional properties`() {
         val source = Source.Url {
             url = "https://example.com/image.png"
-            additionalProperties["bar"] = "buzz"
+            additionalProperties = mapOf(
+                "bar" to JsonPrimitive("buzz")
+            )
         }
         anthropicJson.encodeToString<Source>(source) sameAsJson """
             {
@@ -137,7 +142,9 @@ class SourceTest {
     fun `should create Text Source with additional properties`() {
         val source = Source.Text {
             data = "Hello World"
-            additionalProperties["bar"] = "buzz"
+            additionalProperties = mapOf(
+                "bar" to JsonPrimitive("buzz")
+            )
         }
         anthropicJson.encodeToString<Source>(source) sameAsJson """
             {
@@ -169,7 +176,7 @@ class SourceTest {
             be<Source.Text>()
             have(mediaType == "text/plain")
             have(data == "Hello World")
-            have(additionalProperties != null && additionalProperties.isNotEmpty())
+            have(!additionalProperties.isNullOrEmpty())
             have(additionalProperties!!["bar"] == JsonPrimitive("buzz"))
         }
     }
@@ -178,7 +185,9 @@ class SourceTest {
     fun `should created Unknown Source like if it was URL source`() {
         val source = Source.Unknown {
             type = "url"
-            additionalProperties["url"] = "https://example.com/image.png"
+            additionalProperties = mapOf(
+                "url" to JsonPrimitive("https://example.com/image.png")
+            )
         }
         anthropicJson.encodeToString<Source>(source) sameAsJson """
             {

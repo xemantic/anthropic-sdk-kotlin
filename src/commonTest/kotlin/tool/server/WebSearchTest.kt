@@ -19,6 +19,7 @@ package com.xemantic.ai.anthropic.tool.server
 import com.xemantic.ai.anthropic.content.WebSearchServerToolUse
 import com.xemantic.ai.anthropic.content.WebSearchToolResult
 import com.xemantic.ai.anthropic.json.anthropicJson
+import com.xemantic.ai.anthropic.location.Approximate
 import com.xemantic.ai.anthropic.location.UserLocation
 import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.message.StopReason
@@ -29,9 +30,9 @@ import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.sameAsJson
 import com.xemantic.kotlin.test.should
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Ignore
 import kotlin.test.Test
+import kotlinx.coroutines.test.runTest
 
 class WebSearchTest {
 

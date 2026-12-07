@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2024-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -303,9 +303,12 @@ class Toolbox private constructor(
      */
     suspend fun use(
         toolUse: ToolUse
-    ): ToolResult = ToolResult {
+    ): ToolResult {
 
-        toolUseId = toolUse.id
+        // the tool runs before the result is built,
+        // as a suspending call cannot be made from the builder block
+        var content: List<Content>
+        var isError: Boolean? = null
 
         try {
 
@@ -321,43 +324,43 @@ class Toolbox private constructor(
             )
             val result = handler.runner.invoke(input)
 
-            if (result !is Unit) {
-                handle(result)
+            content = if (result !is Unit) {
+                toContent(result)
             } else {
                 // sometimes an empty tool result is causing errors
-                content += Text("ok")
+                listOf(Text("ok"))
             }
 
         } catch (e: Exception) {
             exceptionHandler(e)
-            error(e.message ?: "Unknown error occurred")
+            content = listOf(Text(e.message ?: "Unknown error occurred"))
+            isError = true
+        }
+
+        return ToolResult {
+            toolUseId = toolUse.id
+            this.content = content
+            this.isError = isError
         }
     }
 
-    private fun ToolResult.Builder.handle(
+    private fun toContent(
         result: Any
-    ) = when (result) {
+    ): List<Content> = when (result) {
 
-        is Content -> {
-            content += result
+        is Content -> listOf(result)
+
+        is List<*> -> result.map {
+            if (it == null) Text("null")
+            else it as? Content ?: toText(it)
         }
 
-        is List<*> -> {
-            content += result.map {
-                if (it == null) Text("null")
-                else it as? Content ?: toText(it)
-            }
-        }
-
-        else -> {
-            content += toText(result)
-        }
+        else -> listOf(toText(result))
 
     }
 
     private fun toText(result: Any) = Text(
         result as? String ?: try {
-            @OptIn(ExperimentalSerializationApi::class)
             val serializer = json.serializersModule.serializer(
                 kClass = result::class,
                 typeArgumentsSerializers = emptyList(),
@@ -372,11 +375,11 @@ class Toolbox private constructor(
     companion object {
 
         @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: Toolbox.Builder.() -> Unit): Toolbox {
+        operator fun invoke(block: Builder.() -> Unit): Toolbox {
             contract {
                 callsInPlace(block, InvocationKind.EXACTLY_ONCE)
             }
-            val builder = Toolbox.Builder()
+            val builder = Builder()
             block(builder)
             return builder.build()
         }

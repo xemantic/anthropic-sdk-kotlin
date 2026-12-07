@@ -17,9 +17,11 @@
 package com.xemantic.ai.anthropic.content.server
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.content.copy
 import com.xemantic.ai.anthropic.content.Content
 import com.xemantic.ai.anthropic.content.Document
 import com.xemantic.ai.anthropic.content.Source
+import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.content.WebFetchToolResult
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.kotlin.test.be
@@ -253,7 +255,7 @@ class WebFetchToolResultTest {
         }
 
         // when
-        val copy = original.copy()
+        val copy = original.copy {}
 
         // then
         copy should {

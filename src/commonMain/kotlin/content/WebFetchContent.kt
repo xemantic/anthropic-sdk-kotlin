@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,74 +19,42 @@ package com.xemantic.ai.anthropic.content
 import com.xemantic.ai.anthropic.cache.CacheControl
 import com.xemantic.ai.anthropic.json.WebFetchContentSerializer
 import com.xemantic.ai.anthropic.tool.WebFetch
-import kotlinx.serialization.*
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlin.time.Instant
 
-@Serializable
-class WebFetchServerToolUse private constructor(
+@Serializable(with = WebFetchServerToolUseSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class WebFetchServerToolUse(
     override val id: String,
     override val name: String = "web_fetch",
     override val input: WebFetch.Input,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : ServerToolUse<WebFetch.Input>() {
 
-    class Builder {
-
-        var id: String? = null
-        var input: WebFetch.Input? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): WebFetchServerToolUse = WebFetchServerToolUse(
-            id = requireNotNull(id) { "id cannot be null" },
-            input = requireNotNull(input) { "input cannot be null" },
-            cacheControl = cacheControl
-        )
-
-    }
-
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): WebFetchServerToolUse {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.id = id
-            it.input = input
-            it.cacheControl = cacheControl
-            block(it)
-        }.build()
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            block: WebFetchServerToolUse.Builder.() -> Unit
-        ): WebFetchServerToolUse {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return WebFetchServerToolUse.Builder().apply(block).build()
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
-@Serializable
+@Serializable(with = WebFetchToolResultSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("web_fetch_tool_result")
-class WebFetchToolResult private constructor(
+@DataApi
+class WebFetchToolResult(
     @SerialName("tool_use_id")
     val toolUseId: String,
     val content: WebFetchContent,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content() {
 
     @Serializable(with = WebFetchContentSerializer::class)
@@ -139,47 +107,23 @@ class WebFetchToolResult private constructor(
 
     }
 
-    class Builder {
-
-        var toolUseId: String? = null
-        var content: WebFetchContent? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): WebFetchToolResult = WebFetchToolResult(
-            requireNotNull(toolUseId) { "toolUseId cannot be null" },
-            requireNotNull(content) { "content cannot be null" },
-            cacheControl
-        )
-
-    }
-
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): WebFetchToolResult {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.toolUseId = toolUseId
-            it.content = content
-            it.cacheControl = cacheControl
-            block(it)
-        }.build()
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            block: WebFetchToolResult.Builder.() -> Unit
-        ): WebFetchToolResult {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return WebFetchToolResult.Builder().apply(block).build()
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [WebFetchServerToolUse]
+ * in its [WebFetchServerToolUse.additionalProperties].
+ */
+object WebFetchServerToolUseSerializer : AdditionalPropertiesSerializer<WebFetchServerToolUse>(
+    WebFetchServerToolUse.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [WebFetchToolResult]
+ * in its [WebFetchToolResult.additionalProperties].
+ */
+object WebFetchToolResultSerializer : AdditionalPropertiesSerializer<WebFetchToolResult>(
+    WebFetchToolResult.generatedSerializer()
+)

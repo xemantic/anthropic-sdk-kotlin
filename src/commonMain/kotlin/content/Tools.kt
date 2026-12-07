@@ -18,41 +18,28 @@ package com.xemantic.ai.anthropic.content
 
 import com.xemantic.ai.anthropic.cache.CacheControl
 import com.xemantic.ai.anthropic.json.anthropicJson
-import kotlinx.serialization.ExperimentalSerializationApi
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
 
-@Serializable
+@Serializable(with = ToolUseSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("tool_use")
-class ToolUse private constructor(
+@DataApi
+class ToolUse(
     val id: String,
     val name: String,
     val input: JsonObject,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content() {
-
-    class Builder {
-
-        var id: String? = null
-        var name: String? = null
-        var input: JsonObject? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): ToolUse = ToolUse(
-            requireNotNull(id) { "id cannot be null" },
-            requireNotNull(name) { "name cannot be null" },
-            requireNotNull(input) { "input cannot be null" },
-            cacheControl
-        )
-
-    }
 
     inline fun <reified T> decodeInput(
         json: Json = anthropicJson
@@ -61,39 +48,11 @@ class ToolUse private constructor(
         element = input
     )
 
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): ToolUse {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.id = id
-            it.name = name
-            it.input = input
-            it.cacheControl = cacheControl
-            block(it)
-        }.build()
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(
-            block: ToolUse.Builder.() -> Unit
-        ): ToolUse {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return ToolUse.Builder().apply(block).build()
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
-@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @SerialName("server_tool_use")
 abstract class ServerToolUse<Input> : Content() {
@@ -104,77 +63,70 @@ abstract class ServerToolUse<Input> : Content() {
 
 }
 
-@Serializable
+@Serializable(with = ToolResultSerializer::class)
+@KeepGeneratedSerializer
 @SerialName("tool_result")
-class ToolResult private constructor(
+@DataApi
+class ToolResult(
     @SerialName("tool_use_id")
     val toolUseId: String,
     val content: List<Content>? = null,
     @SerialName("is_error")
-    val isError: Boolean? = false,
+    val isError: Boolean? = null,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
 ) : Content() {
 
-    class Builder : ContentListBuilder() {
-
-        var toolUseId: String? = null
-
-        var isError: Boolean? = null
-        var cacheControl: CacheControl? = null
-
-        fun error(message: String) {
-            +message
-            isError = true
-        }
-
-        operator fun plus(text: Text) {
-            content += text
-        }
-
-        operator fun plus(image: Image) {
-            content += image
-        }
-
-        fun build(): ToolResult = ToolResult(
-            toolUseId = requireNotNull(toolUseId) {
-                "toolUseId cannot be null"
-            },
-            content = content.ifEmpty { null },
-            isError = isError,
-            cacheControl = cacheControl
-        )
-
-    }
-
-    @OptIn(ExperimentalContracts::class)
-    fun copy(
-        block: Builder.() -> Unit = {}
-    ): ToolResult {
-        contract {
-            callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-        }
-        return Builder().also {
-            it.toolUseId = toolUseId
-            it.content = content ?: emptyList()
-            it.isError = isError
-            it.cacheControl = cacheControl
-            block(it)
-        }.build()
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        inline operator fun invoke(
-            block: ToolResult.Builder.() -> Unit = {}
-        ): ToolResult {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return ToolResult.Builder().apply(block).build()
-        }
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
+
+/**
+ * Adds this text to the [ToolResultBuilder.content].
+ */
+context(builder: ToolResultBuilder)
+operator fun String.unaryPlus() {
+    builder.content = builder.content.orEmpty() + Text(this)
+}
+
+/**
+ * Adds this content to the [ToolResultBuilder.content].
+ */
+context(builder: ToolResultBuilder)
+operator fun Content.unaryPlus() {
+    builder.content = builder.content.orEmpty() + this
+}
+
+/**
+ * Adds these content elements to the [ToolResultBuilder.content].
+ */
+context(builder: ToolResultBuilder)
+operator fun Collection<Content>.unaryPlus() {
+    builder.content = builder.content.orEmpty() + this
+}
+
+/**
+ * Marks the tool result as an error described by the [message].
+ */
+fun ToolResultBuilder.error(message: String) {
+    content = content.orEmpty() + Text(message)
+    isError = true
+}
+
+/**
+ * Keeps the JSON properties not declared by the [ToolUse]
+ * in its [ToolUse.additionalProperties].
+ */
+object ToolUseSerializer : AdditionalPropertiesSerializer<ToolUse>(
+    ToolUse.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [ToolResult]
+ * in its [ToolResult.additionalProperties].
+ */
+object ToolResultSerializer : AdditionalPropertiesSerializer<ToolResult>(
+    ToolResult.generatedSerializer()
+)

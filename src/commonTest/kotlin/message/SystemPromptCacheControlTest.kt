@@ -18,6 +18,7 @@ package com.xemantic.ai.anthropic.message
 
 import com.xemantic.ai.anthropic.Model
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.cache.Ephemeral
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.test.fetchSkillText
 import com.xemantic.ai.anthropic.test.testAnthropic
@@ -39,12 +40,12 @@ class SystemPromptCacheControlTest {
         val anthropic = testAnthropic()
         val conversation = mutableListOf<Message>()
 
-        val systemPrompt = System(
-            text = prompt,
+        val systemPrompt = Text {
+            text = prompt
             cacheControl = CacheControl.Ephemeral {
                 this.ttl = ttl
             }
-        )
+        }
 
         conversation += "Hi claude, I will ask a question soon."
 
@@ -111,12 +112,12 @@ class SystemPromptCacheControlTest {
         val anthropic = testAnthropic()
         val conversation = mutableListOf<Message>()
 
-        val systemPrompt = System(
-            text = prompt,
+        val systemPrompt = Text {
+            text = prompt
             cacheControl = CacheControl.Ephemeral {
                 this.ttl = ttl
             }
-        )
+        }
 
         conversation += "Hi claude, I will ask a question soon."
 

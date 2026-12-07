@@ -17,6 +17,7 @@
 package com.xemantic.ai.anthropic.content.server
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.content.copy
 import com.xemantic.ai.anthropic.content.Content
 import com.xemantic.ai.anthropic.content.WebSearchServerToolUse
 import com.xemantic.ai.anthropic.json.anthropicJson
@@ -53,7 +54,7 @@ class WebSearchServerToolUseTest {
         assertFailsWith<IllegalArgumentException> {
             WebSearchServerToolUse {}
         } should {
-            have(message == "id cannot be null")
+            have(message == "Cannot build WebSearchServerToolUse: missing required properties [id, input]")
         }
     }
 
@@ -154,7 +155,7 @@ class WebSearchServerToolUseTest {
                 query = "original query"
             )
             cacheControl = CacheControl.Ephemeral()
-        }.copy() should {
+        }.copy {} should {
             have(id == "toolu_abc")
             have(name == "web_search")
             input should {

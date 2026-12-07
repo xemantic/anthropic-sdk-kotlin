@@ -28,6 +28,8 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.plugin.power.assert)
     alias(libs.plugins.kotlin.plugin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.xemantic.kotlin.data.api)
     alias(libs.plugins.dokka)
     alias(libs.plugins.version.catalog.update)
     alias(libs.plugins.maven.publish)
@@ -244,6 +246,7 @@ kotlin {
                 api(libs.xemantic.ai.money)
                 api(libs.xemantic.ai.file.magic)
                 api(libs.xemantic.kotlin.core)
+                api(libs.xemantic.kotlin.data.api.json) // AdditionalPropertiesSerializer is a supertype of public serializers
                 implementation(libs.kotlinx.serialization.core)
                 implementation(libs.kotlinx.serialization.json)
                 api(libs.ktor.client.core) // HttpClient is exposed in Anthropic.Config

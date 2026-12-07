@@ -30,7 +30,7 @@ fun Computer.Input.process(): ToolResult {
         takeScreenshot()
     }
     // TODO non-finished
-    return ToolResult()
+    return ToolResult {}
 }
 
 fun takeScreenshot(): ByteArray {

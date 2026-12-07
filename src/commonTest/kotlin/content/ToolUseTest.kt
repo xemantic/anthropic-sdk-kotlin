@@ -48,7 +48,7 @@ class ToolUseTest {
         assertFailsWith<IllegalArgumentException> {
             ToolUse {}
         } should {
-            have(message == "id cannot be null")
+            have(message == "Cannot build ToolUse: missing required properties [id, name, input]")
         }
     }
 
@@ -74,7 +74,7 @@ class ToolUseTest {
             id = "42"
             name = "foo"
             input = buildJsonObject {}
-        }.copy() should {
+        }.copy {} should {
             have(id == "42")
             have(name == "foo")
             have(input == buildJsonObject {})
