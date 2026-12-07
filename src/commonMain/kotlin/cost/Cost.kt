@@ -17,50 +17,49 @@
 package com.xemantic.ai.anthropic.cost
 
 import com.xemantic.ai.anthropic.json.toPrettyJson
-import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.ai.money.Money
-import com.xemantic.ai.money.Ratio
 import com.xemantic.ai.money.ZERO
 import kotlinx.serialization.Serializable
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 
+/**
+ * The amount billed, split by billing category.
+ *
+ * A [Cost] is the result of multiplying the [Rates] of
+ * a [com.xemantic.ai.anthropic.Model] by a [com.xemantic.ai.anthropic.usage.Usage],
+ * see [com.xemantic.ai.anthropic.Model.costOf]. Costs can be summed.
+ */
 @Serializable
-class Cost private constructor(
+class Cost internal constructor(
     val inputTokens: Money,
     val outputTokens: Money,
     val cache5mCreationInputTokens: Money,
     val cache1hCreationInputTokens: Money,
     val cacheReadInputTokens: Money,
+    val webSearchRequests: Money
 ) {
 
+    /**
+     * Every amount which is not specified is zero.
+     */
     class Builder {
 
-        var inputTokens: Money? = null
-        var outputTokens: Money? = null
-        var cache5mCreationInputTokens: Money? = null
-        var cache1hCreationInputTokens: Money? = null
-        var cacheReadInputTokens: Money? = null
+        var inputTokens: Money = Money.ZERO
+        var outputTokens: Money = Money.ZERO
+        var cache5mCreationInputTokens: Money = Money.ZERO
+        var cache1hCreationInputTokens: Money = Money.ZERO
+        var cacheReadInputTokens: Money = Money.ZERO
+        var webSearchRequests: Money = Money.ZERO
 
         fun build(): Cost = Cost(
-            inputTokens = requireNotNull(inputTokens) { "inputTokens cannot be null" },
-            outputTokens = requireNotNull(outputTokens) { "outputTokens cannot be null" },
-            cache5mCreationInputTokens = if (cache5mCreationInputTokens != null) {
-                cache5mCreationInputTokens!!
-            } else {
-                inputTokens!! * Money.Ratio("1.25")
-            },
-            cache1hCreationInputTokens = if (cache1hCreationInputTokens != null) {
-                cache1hCreationInputTokens!!
-            } else {
-                inputTokens!! * Money.Ratio("2.0")
-            },
-            cacheReadInputTokens = if (cacheReadInputTokens != null) {
-                cacheReadInputTokens!!
-            } else {
-                inputTokens!! * Money.Ratio("0.1")
-            }
+            inputTokens = inputTokens,
+            outputTokens = outputTokens,
+            cache5mCreationInputTokens = cache5mCreationInputTokens,
+            cache1hCreationInputTokens = cache1hCreationInputTokens,
+            cacheReadInputTokens = cacheReadInputTokens,
+            webSearchRequests = webSearchRequests
         )
 
     }
@@ -70,29 +69,9 @@ class Cost private constructor(
         outputTokens = outputTokens + cost.outputTokens,
         cache5mCreationInputTokens = cache5mCreationInputTokens + cost.cache5mCreationInputTokens,
         cache1hCreationInputTokens = cache1hCreationInputTokens + cost.cache1hCreationInputTokens,
-        cacheReadInputTokens = cacheReadInputTokens + cost.cacheReadInputTokens
+        cacheReadInputTokens = cacheReadInputTokens + cost.cacheReadInputTokens,
+        webSearchRequests = webSearchRequests + cost.webSearchRequests
     )
-
-    operator fun times(amount: Money): Cost = Cost(
-        inputTokens = inputTokens * amount,
-        outputTokens = outputTokens * amount,
-        cache5mCreationInputTokens = cache5mCreationInputTokens * amount,
-        cache1hCreationInputTokens = cache1hCreationInputTokens * amount,
-        cacheReadInputTokens = cacheReadInputTokens * amount
-    )
-
-    operator fun times(usage: Usage): Cost {
-        val cache5m = usage.cacheCreation?.ephemeral5mInputTokens ?: 0
-        val cache1h = usage.cacheCreation?.ephemeral1hInputTokens ?: 0
-
-        return Cost(
-            inputTokens = inputTokens * usage.inputTokens,
-            outputTokens = outputTokens * usage.outputTokens,
-            cache5mCreationInputTokens = cache5mCreationInputTokens * cache5m,
-            cache1hCreationInputTokens = cache1hCreationInputTokens * cache1h,
-            cacheReadInputTokens = cacheReadInputTokens * (usage.cacheReadInputTokens ?: 0)
-        )
-    }
 
     val total: Money
         get() =
@@ -100,7 +79,8 @@ class Cost private constructor(
                     outputTokens +
                     cache5mCreationInputTokens +
                     cache1hCreationInputTokens +
-                    cacheReadInputTokens
+                    cacheReadInputTokens +
+                    webSearchRequests
 
     companion object {
 
@@ -109,15 +89,16 @@ class Cost private constructor(
             outputTokens = Money.ZERO,
             cache5mCreationInputTokens = Money.ZERO,
             cache1hCreationInputTokens = Money.ZERO,
-            cacheReadInputTokens = Money.ZERO
+            cacheReadInputTokens = Money.ZERO,
+            webSearchRequests = Money.ZERO
         )
 
         @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: Cost.Builder.() -> Unit): Cost {
+        operator fun invoke(block: Builder.() -> Unit): Cost {
             contract {
                 callsInPlace(block, InvocationKind.EXACTLY_ONCE)
             }
-            return Cost.Builder().apply(block).build()
+            return Builder().apply(block).build()
         }
 
     }
@@ -133,6 +114,7 @@ class Cost private constructor(
         if (cache5mCreationInputTokens != other.cache5mCreationInputTokens) return false
         if (cache1hCreationInputTokens != other.cache1hCreationInputTokens) return false
         if (cacheReadInputTokens != other.cacheReadInputTokens) return false
+        if (webSearchRequests != other.webSearchRequests) return false
 
         return true
     }
@@ -143,11 +125,10 @@ class Cost private constructor(
         result = 31 * result + cache5mCreationInputTokens.hashCode()
         result = 31 * result + cache1hCreationInputTokens.hashCode()
         result = 31 * result + cacheReadInputTokens.hashCode()
+        result = 31 * result + webSearchRequests.hashCode()
         return result
     }
 
     override fun toString(): String = toPrettyJson()
 
 }
-
-operator fun Usage.times(cost: Cost): Cost = cost * this

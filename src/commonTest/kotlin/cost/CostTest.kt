@@ -16,7 +16,6 @@
 
 package com.xemantic.ai.anthropic.cost
 
-import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.ai.money.Money
 import com.xemantic.ai.money.ZERO
 import com.xemantic.kotlin.test.assert
@@ -43,20 +42,17 @@ class CostTest {
         }
     }
 
-    /**
-     * This case is used when costs per model are being defined.
-     */
     @Test
-    fun `should create a Cost instance with correct values when cache costs are not specified`() {
+    fun `should create a Cost instance with zero amounts when they are not specified`() {
         Cost {
             inputTokens = Money("0.001")
-            outputTokens = Money("0.002")
         } should {
             have(inputTokens == Money("0.001"))
-            have(outputTokens == Money("0.002"))
-            have(cache5mCreationInputTokens == Money("0.00125"))
-            have(cache1hCreationInputTokens == Money("0.002"))
-            have(cacheReadInputTokens == Money("0.0001"))
+            have(outputTokens == Money.ZERO)
+            have(cache5mCreationInputTokens == Money.ZERO)
+            have(cache1hCreationInputTokens == Money.ZERO)
+            have(cacheReadInputTokens == Money.ZERO)
+            have(webSearchRequests == Money.ZERO)
         }
     }
 
@@ -130,9 +126,25 @@ class CostTest {
             cache5mCreationInputTokens = Money("0.0005")
             cache1hCreationInputTokens = Money("0.0006")
             cacheReadInputTokens = Money("0.0007")
+            webSearchRequests = Money("0.0008")
         } should {
-            have(total == Money("0.0048"))
+            have(total == Money("0.0056"))
         }
+    }
+
+    @Test
+    fun `should not change Cost when adding ZERO`() {
+        // given
+        val cost = Cost {
+            inputTokens = Money("0.001")
+            outputTokens = Money("0.002")
+        }
+
+        // when
+        val result = cost + Cost.ZERO
+
+        // then
+        assert(result == cost)
     }
 
     @Test
@@ -143,29 +155,7 @@ class CostTest {
             have(cache5mCreationInputTokens == Money.ZERO)
             have(cache1hCreationInputTokens == Money.ZERO)
             have(cacheReadInputTokens == Money.ZERO)
-        }
-    }
-
-    @Test
-    fun `Usage times Cost should equal Cost times Usage`() {
-        // given
-        val cost = Cost {
-            inputTokens = Money("0.001")
-            outputTokens = Money("0.002")
-        }
-        val usage = Usage {
-            inputTokens = 1000
-            outputTokens = 500
-        }
-
-        // when
-        val result = usage * cost
-
-        // then
-        assert(result == cost * usage)
-        result should {
-            have(inputTokens == Money("1"))
-            have(outputTokens == Money("1"))
+            have(webSearchRequests == Money.ZERO)
         }
     }
 

@@ -126,11 +126,11 @@ fun main() = runBlocking {
 
 ### Customizing the HTTP client
 
-Under the hood the SDK uses [ktor](https://ktor.io/)'s `HttpClient`. The `httpClientConfig` block on `Anthropic.Config` is applied last, so it can install additional plugins or layer extra defaults on top of the SDK's own configuration. This is the place to add custom headers (for example `Authorization: Bearer …` when routing through a gateway), tweak timeouts, or attach a custom logger.
+Under the hood the SDK uses [ktor](https://ktor.io/)'s `HttpClient`. You can pass your own client via the `httpClient` property on `Anthropic.Config` — the SDK derives its actual client from it with `HttpClient.config`, layering the required plugins and default headers on top, so your instance is not mutated. This is the place to select a specific engine (e.g. `OkHttp`, or `MockEngine` in tests), add custom headers (for example `Authorization: Bearer …` when routing through a gateway), tweak timeouts, or attach a custom logger.
 
 ```kotlin
 val anthropic = Anthropic {
-    httpClientConfig = {
+    httpClient = HttpClient {
         install(HttpTimeout) {
             requestTimeoutMillis = 60_000
         }
@@ -146,8 +146,8 @@ Notes:
 
 - Multiple `defaultRequest { }` blocks accumulate in ktor 3.x, so headers added here are appended to the SDK's defaults (`x-api-key`, `anthropic-version`, etc.) rather than replacing them.
 - `apiKey` is still required at construction time and the SDK will always send `x-api-key`. If your gateway only accepts a Bearer token, supply a placeholder `apiKey` and have the gateway strip the unwanted header.
-- For proxies and self-hosted gateways, override the base URL via `apiBase` instead of trying to rewrite it from `httpClientConfig`.
-- Avoid re-installing plugins already set up by the SDK (`SSE`, `ContentNegotiation`, `Logging`, `HttpRequestRetry`) — ktor will fail at install time or silently override SDK behavior.
+- For proxies and self-hosted gateways, override the base URL via `baseUrl` instead of trying to rewrite it from the `httpClient`.
+- Avoid installing plugins already set up by the SDK (`SSE`, `ContentNegotiation`, `Logging`, `HttpRequestRetry`) — ktor will fail at install time or silently override SDK behavior.
 
 ### Using tools
 
@@ -198,7 +198,7 @@ For the reference check equivalent examples in the official Anthropic SDKs:
 
 ### Calculating usage costs
 
-Each `MessageResponse` carries the `Usage` reported by the API. Cost is computed on the caller side — `response.usage * model.cost` for a single response, or accumulate across calls with `costWithUsage += response.usage.pricedBy(model)`. See the [Cost aggregation guide](docs/cost_aggregation.md) for details, including how to share an accumulator across coroutines.
+Each `MessageResponse` carries the `Usage` reported by the API. Cost is computed on the caller side — `model.costOf(response.usage)` for a single response, or accumulate across calls with `costWithUsage += response.usage.pricedBy(model)`. See the [Cost aggregation guide](docs/cost_aggregation.md) for details, including how to share an accumulator across coroutines.
 
 ## Projects using anthropic-sdk-kotlin
 

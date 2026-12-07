@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalKotlinGradlePluginApi::class, ExperimentalWasmDsl::class)
+@file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
@@ -30,7 +29,6 @@ plugins {
     alias(libs.plugins.kotlin.plugin.power.assert)
     alias(libs.plugins.kotlin.plugin.serialization)
     alias(libs.plugins.dokka)
-    alias(libs.plugins.versions)
     alias(libs.plugins.version.catalog.update)
     alias(libs.plugins.maven.publish)
     alias(libs.plugins.jreleaser)
@@ -62,8 +60,7 @@ val javaTarget = libs.versions.javaTarget.get()
 val kotlinTarget = KotlinVersion.fromVersion(libs.versions.kotlinTarget.get())
 
 val isReleaseBuild = !project.version.toString().endsWith("-SNAPSHOT")
-val jvmOnlyBuild: String? by project
-val isJvmOnlyBuild: Boolean = (jvmOnlyBuild == null) || (jvmOnlyBuild!!.lowercase() == "true")
+val isJvmOnlyBuild: Boolean = providers.gradleProperty("jvmOnlyBuild").map { it.toBoolean() }.getOrElse(true)
 
 // we don't want to risk that a flaky test will crash the release build
 // and everything should be tested anyway after merging to the main branch
@@ -71,8 +68,7 @@ val skipTests = isReleaseBuild
 
 val gradleRootDir: String = rootDir.absolutePath
 
-val runMoonshotTests: String? by project
-val skipMoonshotTests = !(runMoonshotTests?.toBoolean() ?: false)
+val skipMoonshotTests: Boolean = !providers.gradleProperty("runMoonshotTests").map { it.toBoolean() }.getOrElse(false)
 
 val anthropicApiKey: String? = System.getenv("ANTHROPIC_API_KEY")
 
@@ -215,20 +211,13 @@ kotlin {
         linuxX64()
         linuxArm64()
         watchosSimulatorArm64()
-        watchosArm32()
         watchosArm64()
         tvosSimulatorArm64()
         tvosArm64()
 
 //  // tier 3
-        androidNativeArm32()
-        androidNativeArm64()
-        androidNativeX86()
-        androidNativeX64()
         mingwX64()
         //watchosDeviceArm64()
-
-        swiftExport {}
 
 //        targets.withType<KotlinNativeTarget> {
 //            binaries.all {
@@ -268,6 +257,7 @@ kotlin {
             dependencies {
                 implementation(libs.kotlin.test)
                 implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.ktor.client.mock)
                 implementation(libs.xemantic.kotlin.test)
             }
         }

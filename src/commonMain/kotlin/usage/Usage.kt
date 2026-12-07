@@ -16,12 +16,85 @@
 
 package com.xemantic.ai.anthropic.usage
 
+import com.xemantic.ai.anthropic.json.StringValueSerializer
 import com.xemantic.ai.anthropic.json.toPrettyJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
+
+/**
+ * The inference speed mode used for a request.
+ *
+ * @param value The value as it appears in the API.
+ */
+@Serializable(with = SpeedSerializer::class)
+sealed class Speed(val value: String) {
+
+    data object Standard : Speed("standard")
+
+    data object Fast : Speed("fast")
+
+    /**
+     * A value this version of the SDK does not know.
+     */
+    class Unknown(value: String) : Speed(value) {
+
+        override fun equals(other: Any?): Boolean =
+            other is Unknown && value == other.value
+
+        override fun hashCode(): Int = value.hashCode()
+
+        override fun toString(): String = "Unknown(value=$value)"
+
+    }
+
+}
+
+/**
+ * The tier used for a request.
+ *
+ * @param value The value as it appears in the API.
+ */
+@Serializable(with = ServiceTierSerializer::class)
+sealed class ServiceTier(val value: String) {
+
+    data object Standard : ServiceTier("standard")
+
+    data object Priority : ServiceTier("priority")
+
+    data object Batch : ServiceTier("batch")
+
+    /**
+     * A value this version of the SDK does not know.
+     */
+    class Unknown(value: String) : ServiceTier(value) {
+
+        override fun equals(other: Any?): Boolean =
+            other is Unknown && value == other.value
+
+        override fun hashCode(): Int = value.hashCode()
+
+        override fun toString(): String = "Unknown(value=$value)"
+
+    }
+
+}
+
+internal object SpeedSerializer : StringValueSerializer<Speed>(
+    serialName = "com.xemantic.ai.anthropic.usage.Speed",
+    known = listOf(Speed.Standard, Speed.Fast),
+    valueOf = { it.value },
+    unknown = { Speed.Unknown(it) }
+)
+
+internal object ServiceTierSerializer : StringValueSerializer<ServiceTier>(
+    serialName = "com.xemantic.ai.anthropic.usage.ServiceTier",
+    known = listOf(ServiceTier.Standard, ServiceTier.Priority, ServiceTier.Batch),
+    valueOf = { it.value },
+    unknown = { ServiceTier.Unknown(it) }
+)
 
 /**
  * Represents API usage object.
@@ -39,8 +112,31 @@ class Usage private constructor(
     @SerialName("cache_creation")
     val cacheCreation: CacheCreation? = null,
     @SerialName("server_tool_use")
-    val serverToolUse: ServerToolUsage? = null
+    val serverToolUse: ServerToolUsage? = null,
+    /**
+     * The tier the request used.
+     */
+    @SerialName("service_tier")
+    val serviceTier: ServiceTier? = null,
+    /**
+     * The inference speed mode used for the request.
+     */
+    val speed: Speed? = null,
+    /**
+     * The geographic region where inference was performed: `global` or `us`.
+     */
+    @SerialName("inference_geo")
+    val inferenceGeo: String? = null
 ) {
+
+    /**
+     * The prompt length: all the input tokens of the request,
+     * cache writes and cache reads included.
+     */
+    val promptTokens: Int
+        get() = inputTokens +
+                (cacheCreationInputTokens ?: 0) +
+                (cacheReadInputTokens ?: 0)
 
     class Builder {
 
@@ -50,6 +146,9 @@ class Usage private constructor(
         var cacheReadInputTokens: Int? = null
         var cacheCreation: CacheCreation? = null
         var serverToolUse: ServerToolUsage? = null
+        var serviceTier: ServiceTier? = null
+        var speed: Speed? = null
+        var inferenceGeo: String? = null
 
         fun build(): Usage = Usage(
             requireNotNull(inputTokens) { "inputTokens cannot be null" },
@@ -57,19 +156,15 @@ class Usage private constructor(
             cacheCreationInputTokens,
             cacheReadInputTokens,
             cacheCreation,
-            serverToolUse
+            serverToolUse,
+            serviceTier,
+            speed,
+            inferenceGeo
         )
 
     }
 
     companion object {
-
-        val ZERO = Usage(
-            inputTokens = 0,
-            outputTokens = 0,
-            cacheCreationInputTokens = 0,
-            cacheReadInputTokens = 0
-        )
 
         @OptIn(ExperimentalContracts::class)
         operator fun invoke(block: Builder.() -> Unit): Usage {
@@ -81,15 +176,6 @@ class Usage private constructor(
 
     }
 
-    operator fun plus(usage: Usage): Usage = Usage(
-        inputTokens = inputTokens + usage.inputTokens,
-        outputTokens = outputTokens + usage.outputTokens,
-        cacheCreationInputTokens = (cacheCreationInputTokens ?: 0) + (usage.cacheCreationInputTokens ?: 0),
-        cacheReadInputTokens = (cacheReadInputTokens ?: 0) + (usage.cacheReadInputTokens ?: 0),
-        cacheCreation = (cacheCreation ?: CacheCreation.ZERO) + (usage.cacheCreation ?: CacheCreation.ZERO),
-        serverToolUse = (serverToolUse ?: ServerToolUsage.ZERO) + (usage.serverToolUse ?: ServerToolUsage.ZERO)
-    )
-
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is Usage) return false
@@ -100,6 +186,9 @@ class Usage private constructor(
         if (cacheReadInputTokens != other.cacheReadInputTokens) return false
         if (cacheCreation != other.cacheCreation) return false
         if (serverToolUse != other.serverToolUse) return false
+        if (serviceTier != other.serviceTier) return false
+        if (speed != other.speed) return false
+        if (inferenceGeo != other.inferenceGeo) return false
 
         return true
     }
@@ -109,8 +198,11 @@ class Usage private constructor(
         result = 31 * result + outputTokens
         result = 31 * result + (cacheCreationInputTokens ?: 0)
         result = 31 * result + (cacheReadInputTokens ?: 0)
-        result = 31 * result + (cacheCreation?.hashCode() ?: 0)
-        result = 31 * result + (serverToolUse?.hashCode() ?: 0)
+        result = 31 * result + cacheCreation.hashCode()
+        result = 31 * result + serverToolUse.hashCode()
+        result = 31 * result + serviceTier.hashCode()
+        result = 31 * result + speed.hashCode()
+        result = 31 * result + inferenceGeo.hashCode()
         return result
     }
 
@@ -141,13 +233,6 @@ class CacheCreation private constructor(
 
     }
 
-    operator fun plus(cacheCreation: CacheCreation): CacheCreation {
-        return CacheCreation(
-            ephemeral5mInputTokens = (ephemeral5mInputTokens ?: 0) + (cacheCreation.ephemeral5mInputTokens ?: 0),
-            ephemeral1hInputTokens = (ephemeral1hInputTokens ?: 0) + (cacheCreation.ephemeral1hInputTokens ?: 0),
-        )
-    }
-
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is CacheCreation) return false
@@ -166,17 +251,12 @@ class CacheCreation private constructor(
 
     companion object {
 
-        val ZERO = CacheCreation(
-            ephemeral5mInputTokens = 0,
-            ephemeral1hInputTokens = 0
-        )
-
         @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: CacheCreation.Builder.() -> Unit): CacheCreation {
+        operator fun invoke(block: Builder.() -> Unit): CacheCreation {
             contract {
                 callsInPlace(block, InvocationKind.EXACTLY_ONCE)
             }
-            return CacheCreation.Builder().apply(block).build()
+            return Builder().apply(block).build()
         }
 
     }
@@ -191,48 +271,42 @@ class ServerToolUsage private constructor(
     @SerialName("web_search_requests")
     val webSearchRequests: Int? = null,
     @SerialName("web_fetch_requests")
-    val webFetchRequests: Int? = null
+    val webFetchRequests: Int? = null,
+    @SerialName("code_execution_requests")
+    val codeExecutionRequests: Int? = null
 ) {
 
     class Builder {
 
         var webSearchRequests: Int? = null
         var webFetchRequests: Int? = null
+        var codeExecutionRequests: Int? = null
 
         fun build(): ServerToolUsage = ServerToolUsage(
             webSearchRequests = webSearchRequests,
-            webFetchRequests = webFetchRequests
+            webFetchRequests = webFetchRequests,
+            codeExecutionRequests = codeExecutionRequests
         )
 
     }
-
-    operator fun plus(
-        other: ServerToolUsage
-    ): ServerToolUsage = ServerToolUsage(
-        webSearchRequests = (webSearchRequests ?: 0) + (other.webSearchRequests ?: 0),
-        webFetchRequests = (webFetchRequests ?: 0) + (other.webFetchRequests ?: 0)
-    )
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ServerToolUsage) return false
         if (webSearchRequests != other.webSearchRequests) return false
         if (webFetchRequests != other.webFetchRequests) return false
+        if (codeExecutionRequests != other.codeExecutionRequests) return false
         return true
     }
 
     override fun hashCode(): Int {
         var result = webSearchRequests ?: 0
         result = 31 * result + (webFetchRequests ?: 0)
+        result = 31 * result + (codeExecutionRequests ?: 0)
         return result
     }
 
     companion object {
-
-        val ZERO = ServerToolUsage(
-            webSearchRequests = 0,
-            webFetchRequests = 0
-        )
 
         @OptIn(ExperimentalContracts::class)
         operator fun invoke(block: Builder.() -> Unit = {}): ServerToolUsage {

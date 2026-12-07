@@ -17,6 +17,11 @@
 package com.xemantic.ai.anthropic
 
 import com.xemantic.ai.anthropic.cost.Cost
+import com.xemantic.ai.anthropic.cost.AnthropicPricing
+import com.xemantic.ai.anthropic.cost.AnthropicPricing.LongContextRates
+import com.xemantic.ai.anthropic.cost.Pricing
+import com.xemantic.ai.anthropic.cost.Rates
+import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.ai.money.Money
 import com.xemantic.ai.money.Ratio
 
@@ -37,22 +42,234 @@ data class Model(
     val contextWindow: Int,
     val maxOutput: Int,
     val messageBatchesApi: Boolean,
-    val cost: Cost,
+    /**
+     * The way the provider charges for this model:
+     * [AnthropicPricing] for the models of the Anthropic API,
+     * or just [Rates], if the same rates apply to every response.
+     * Use [costOf] to calculate the cost of a particular response.
+     */
+    val pricing: Pricing,
     val deprecated: Boolean = false,
     val cacheMinTokens: Int = 1024
 ) {
 
+    /**
+     * Calculates the cost of a single response, according to the [pricing].
+     *
+     * The price can depend on the attributes of a single request reported
+     * in the [usage], therefore the cost has to be calculated per response.
+     */
+    fun costOf(usage: Usage): Cost = pricing.costOf(usage)
+
+    @Suppress("unused")
     companion object {
+
+        val CLAUDE_FABLE_5_2 = Model(
+            id = "claude-fable-5-2",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "8".dollarsPerMillion
+                    outputTokens = "40".dollarsPerMillion
+                    cacheReadInputTokens = "0.20".dollarsPerMillion
+                },
+                fastRates = Rates {
+                    inputTokens = "16".dollarsPerMillion
+                    outputTokens = "80".dollarsPerMillion
+                    cacheReadInputTokens = "0.40".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        /**
+         * The same model as Claude Fable 5.2, available to verified organizations only.
+         */
+        val CLAUDE_MYTHOS_5_2 = Model(
+            id = "claude-mythos-5-2",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "8".dollarsPerMillion
+                    outputTokens = "40".dollarsPerMillion
+                    cacheReadInputTokens = "0.20".dollarsPerMillion
+                },
+                fastRates = Rates {
+                    inputTokens = "16".dollarsPerMillion
+                    outputTokens = "80".dollarsPerMillion
+                    cacheReadInputTokens = "0.40".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        val CLAUDE_FABLE_5_1 = Model(
+            id = "claude-fable-5-1",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "10".dollarsPerMillion
+                    outputTokens = "50".dollarsPerMillion
+                    cacheReadInputTokens = "0.25".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        /**
+         * The same model as Claude Fable 5.1, available to verified organizations only.
+         */
+        val CLAUDE_MYTHOS_5_1 = Model(
+            id = "claude-mythos-5-1",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "10".dollarsPerMillion
+                    outputTokens = "50".dollarsPerMillion
+                    cacheReadInputTokens = "0.25".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        val CLAUDE_FABLE_5 = Model(
+            id = "claude-fable-5",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "10".dollarsPerMillion
+                    outputTokens = "50".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        /**
+         * The same model as Claude Fable 5, available to verified organizations only.
+         */
+        val CLAUDE_MYTHOS_5 = Model(
+            id = "claude-mythos-5",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "10".dollarsPerMillion
+                    outputTokens = "50".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        val CLAUDE_OPUS_5_5 = Model(
+            id = "claude-opus-5-5",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "4".dollarsPerMillion
+                    outputTokens = "20".dollarsPerMillion
+                    cacheReadInputTokens = "0.20".dollarsPerMillion
+                },
+                fastRates = Rates {
+                    inputTokens = "8".dollarsPerMillion
+                    outputTokens = "40".dollarsPerMillion
+                    cacheReadInputTokens = "0.40".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        val CLAUDE_OPUS_5 = Model(
+            id = "claude-opus-5",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "5".dollarsPerMillion
+                    outputTokens = "25".dollarsPerMillion
+                },
+                fastRates = Rates {
+                    inputTokens = "10".dollarsPerMillion
+                    outputTokens = "50".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        val CLAUDE_SONNET_5_5 = Model(
+            id = "claude-sonnet-5-5",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "2".dollarsPerMillion
+                    outputTokens = "10".dollarsPerMillion
+                    cacheReadInputTokens = "0.10".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        val CLAUDE_SONNET_5 = Model(
+            id = "claude-sonnet-5",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "2".dollarsPerMillion
+                    outputTokens = "10".dollarsPerMillion
+                }
+            ),
+            cacheMinTokens = 512
+        )
+
+        val CLAUDE_HAIKU_5_5 = Model(
+            id = "claude-haiku-5-5",
+            contextWindow = 1000000,
+            maxOutput = 128000,
+            messageBatchesApi = true,
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "0.10".dollarsPerMillion
+                    outputTokens = "0.50".dollarsPerMillion
+                },
+                longContextRates = LongContextRates(
+                    aboveTokens = 100000,
+                    rates = Rates {
+                        inputTokens = "0.50".dollarsPerMillion
+                        outputTokens = "2.50".dollarsPerMillion
+                    }
+                )
+            ),
+            cacheMinTokens = 512
+        )
 
         val CLAUDE_OPUS_4_8 = Model(
             id = "claude-opus-4-8",
             contextWindow = 1000000,
             maxOutput = 128000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "5".dollarsPerMillion
-                outputTokens = "25".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "5".dollarsPerMillion
+                    outputTokens = "25".dollarsPerMillion
+                }
+            ),
             cacheMinTokens = 1024
         )
 
@@ -61,22 +278,26 @@ data class Model(
             contextWindow = 1000000,
             maxOutput = 128000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "5".dollarsPerMillion
-                outputTokens = "25".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "5".dollarsPerMillion
+                    outputTokens = "25".dollarsPerMillion
+                }
+            ),
             cacheMinTokens = 2048
         )
 
         val CLAUDE_SONNET_4_6 = Model(
             id = "claude-sonnet-4-6",
             contextWindow = 1000000,
-            maxOutput = 64000,
+            maxOutput = 128000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "3".dollarsPerMillion
-                outputTokens = "15".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "3".dollarsPerMillion
+                    outputTokens = "15".dollarsPerMillion
+                }
+            ),
             cacheMinTokens = 1024
         )
 
@@ -85,10 +306,13 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 64000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "3".dollarsPerMillion
-                outputTokens = "15".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "3".dollarsPerMillion
+                    outputTokens = "15".dollarsPerMillion
+                }
+            ),
+            deprecated = true,
             cacheMinTokens = 1024
         )
 
@@ -97,10 +321,12 @@ data class Model(
             contextWindow = 1000000,
             maxOutput = 128000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "5".dollarsPerMillion
-                outputTokens = "25".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "5".dollarsPerMillion
+                    outputTokens = "25".dollarsPerMillion
+                }
+            ),
             cacheMinTokens = 4096
         )
 
@@ -109,10 +335,13 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 64000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "5".dollarsPerMillion
-                outputTokens = "25".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "5".dollarsPerMillion
+                    outputTokens = "25".dollarsPerMillion
+                }
+            ),
+            deprecated = true,
             cacheMinTokens = 4096
         )
 
@@ -121,10 +350,13 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 32000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "15".dollarsPerMillion
-                outputTokens = "75".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "15".dollarsPerMillion
+                    outputTokens = "75".dollarsPerMillion
+                }
+            ),
+            deprecated = true,
             cacheMinTokens = 1024
         )
 
@@ -133,10 +365,12 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 32000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "15".dollarsPerMillion
-                outputTokens = "75".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "15".dollarsPerMillion
+                    outputTokens = "75".dollarsPerMillion
+                }
+            ),
             deprecated = true,
             cacheMinTokens = 1024
         )
@@ -146,10 +380,12 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 64000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "3".dollarsPerMillion
-                outputTokens = "15".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "3".dollarsPerMillion
+                    outputTokens = "15".dollarsPerMillion
+                }
+            ),
             deprecated = true,
             cacheMinTokens = 1024
         )
@@ -159,10 +395,12 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 64000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "3".dollarsPerMillion
-                outputTokens = "15".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "3".dollarsPerMillion
+                    outputTokens = "15".dollarsPerMillion
+                }
+            ),
             deprecated = true,
             cacheMinTokens = 1024
         )
@@ -172,10 +410,12 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 64000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "1".dollarsPerMillion
-                outputTokens = "5".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "1".dollarsPerMillion
+                    outputTokens = "5".dollarsPerMillion
+                }
+            ),
             cacheMinTokens = 4096
         )
 
@@ -184,10 +424,12 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 8192,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "0.80".dollarsPerMillion
-                outputTokens = "4".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "0.80".dollarsPerMillion
+                    outputTokens = "4".dollarsPerMillion
+                }
+            ),
             deprecated = true,
             cacheMinTokens = 2048
         )
@@ -197,10 +439,12 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 8192,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "3".dollarsPerMillion
-                outputTokens = "15".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "3".dollarsPerMillion
+                    outputTokens = "15".dollarsPerMillion
+                }
+            ),
             deprecated = true,
             cacheMinTokens = 1024
         )
@@ -210,10 +454,12 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 8192,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "3".dollarsPerMillion
-                outputTokens = "15".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "3".dollarsPerMillion
+                    outputTokens = "15".dollarsPerMillion
+                }
+            ),
             deprecated = true,
             cacheMinTokens = 1024
         )
@@ -223,10 +469,12 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 4096,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "15".dollarsPerMillion
-                outputTokens = "75".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "15".dollarsPerMillion
+                    outputTokens = "75".dollarsPerMillion
+                }
+            ),
             deprecated = true,
             cacheMinTokens = 1024
         )
@@ -236,15 +484,17 @@ data class Model(
             contextWindow = 200000,
             maxOutput = 4096,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "0.25".dollarsPerMillion
-                outputTokens = "1.25".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "0.25".dollarsPerMillion
+                    outputTokens = "1.25".dollarsPerMillion
+                }
+            ),
             deprecated = true,
             cacheMinTokens = 2048
         )
 
-        val DEFAULT: Model = CLAUDE_SONNET_4_6
+        val DEFAULT: Model = CLAUDE_SONNET_5_5
 
     }
 

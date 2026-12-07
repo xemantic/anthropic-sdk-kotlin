@@ -17,8 +17,8 @@
 package com.xemantic.ai.anthropic
 
 import com.xemantic.ai.anthropic.content.Text
-import com.xemantic.ai.anthropic.cost.Cost
-import com.xemantic.ai.anthropic.cost.times
+import com.xemantic.ai.anthropic.cost.AnthropicPricing
+import com.xemantic.ai.anthropic.cost.Rates
 import com.xemantic.ai.anthropic.error.AnthropicApiException
 import com.xemantic.ai.anthropic.message.Role
 import com.xemantic.ai.anthropic.message.StopReason
@@ -29,8 +29,9 @@ import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.should
+import io.ktor.client.*
+import io.ktor.client.engine.mock.*
 import io.ktor.client.plugins.*
-import io.ktor.client.plugins.api.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import kotlinx.coroutines.test.runTest
@@ -38,8 +39,6 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class AnthropicTest {
-
-    private class HttpClientConfigTestAbort : RuntimeException()
 
     @Test
     fun `should receive an introduction from Claude`() = runTest {
@@ -70,17 +69,45 @@ class AnthropicTest {
     }
 
     @Test
-    fun `should use topK topP and temperature`() = runTest {
+    fun `should use topK and temperature`() = runTest {
         // given
         val anthropic = testAnthropic()
 
         // when
         val response = anthropic.messages.create {
             +"Hello World! What's your name?"
-            model = Model.CLAUDE_SONNET_4_20250514.id // the latest sonnet does not allow to set up both
+            topK = 40
+            temperature = 0.3
+        }
+
+        // then
+        response should {
+            have(role == Role.ASSISTANT)
+            have("claude" in model)
+            have(stopReason == StopReason.END_TURN)
+            have(content.size == 1)
+            content[0] should {
+                be<Text>()
+                have("Claude" in text)
+            }
+            have(stopSequence == null)
+            usage should {
+                have(inputTokens == 15)
+                have(outputTokens > 0)
+            }
+        }
+    }
+
+    @Test
+    fun `should use topK and topP`() = runTest {
+        // given
+        val anthropic = testAnthropic()
+
+        // when
+        val response = anthropic.messages.create {
+            +"Hello World! What's your name?"
             topK = 40
             topP = 0.7
-            temperature = 0.3
         }
 
         // then
@@ -112,7 +139,7 @@ class AnthropicTest {
             +"Hello Claude! I am testing the amount of input and output tokens."
             model(haiku)
         }
-        val cost = response.usage * haiku.cost
+        val cost = haiku.costOf(response.usage)
 
         // then
         response should {
@@ -191,10 +218,12 @@ class AnthropicTest {
             contextWindow = 200000,
             maxOutput = 64000,
             messageBatchesApi = true,
-            cost = Cost {
-                inputTokens = "1".dollarsPerMillion
-                outputTokens = "5".dollarsPerMillion
-            },
+            pricing = AnthropicPricing(
+                standardRates = Rates {
+                    inputTokens = "1".dollarsPerMillion
+                    outputTokens = "5".dollarsPerMillion
+                }
+            ),
             cacheMinTokens = 4096
         )
 
@@ -222,39 +251,67 @@ class AnthropicTest {
         }
     }
 
-    @Test
-    fun `should invoke httpClientConfig when constructing Anthropic`() {
-        // given
-        var configInvoked = false
+    private val mockMessageResponse = /* language=json */ """
+        {
+          "type": "message",
+          "id": "msg_test",
+          "role": "assistant",
+          "content": [{"type": "text", "text": "Hello!"}],
+          "model": "claude-haiku-4-5-20251001",
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {"input_tokens": 1, "output_tokens": 1}
+        }
+    """.trimIndent()
 
-        // when
-        Anthropic {
-            apiKey = "test-key"
-            httpClientConfig = {
-                configInvoked = true
+    private fun MockRequestHandleScope.respondMessage() = respond(
+        content = mockMessageResponse,
+        status = HttpStatusCode.OK,
+        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+    )
+
+    @Test
+    fun `should use provided HttpClient for API calls`() = runTest {
+        // given
+        var requestCount = 0
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            httpClient = HttpClient(MockEngine {
+                requestCount++
+                respondMessage()
+            }) {
+                installAnthropic(this@Anthropic)
             }
         }
 
+        // when
+        val response = anthropic.messages.create { +"Hi" }
+
         // then
-        assert(configInvoked)
+        assert(requestCount == 1)
+        response should {
+            have(role == Role.ASSISTANT)
+            have(content.size == 1)
+            content[0] should {
+                be<Text>()
+                have(text == "Hello!")
+            }
+        }
     }
 
     @Test
-    fun `should allow customizing HTTP request headers via httpClientConfig`() = runTest {
+    fun `should allow customizing HTTP request headers via provided HttpClient`() = runTest {
         // given
         val capturedHeaders = mutableMapOf<String, List<String>>()
-        val captureAndAbort = createClientPlugin("CaptureAndAbort") {
-            onRequest { request, _ ->
-                request.headers.entries().forEach { (key, values) ->
-                    capturedHeaders[key] = values
-                }
-                throw HttpClientConfigTestAbort()
-            }
-        }
         val anthropic = Anthropic {
             apiKey = "test-api-key"
-            httpClientConfig = {
-                install(captureAndAbort)
+            httpClient = HttpClient(MockEngine { request ->
+                request.headers.entries().forEach { [key, values] ->
+                    capturedHeaders[key] = values
+                }
+                respondMessage()
+            }) {
+                installAnthropic(this@Anthropic)
                 defaultRequest {
                     header("Authorization", "Bearer custom-token")
                     header("X-Custom-Header", "custom-value")
@@ -263,9 +320,7 @@ class AnthropicTest {
         }
 
         // when
-        assertFailsWith<HttpClientConfigTestAbort> {
-            anthropic.messages.create { +"Hi" }
-        }
+        anthropic.messages.create { +"Hi" }
 
         // then
         capturedHeaders should {
@@ -273,6 +328,62 @@ class AnthropicTest {
             have(get("Authorization") == listOf("Bearer custom-token"))
             have(get("X-Custom-Header") == listOf("custom-value"))
         }
+    }
+
+    private suspend fun captureMessagesRequestUrl(
+        anthropicBaseUrl: String? = null
+    ): String {
+        var capturedUrl: String? = null
+        val anthropic = Anthropic {
+            apiKey = "test-api-key"
+            if (anthropicBaseUrl != null) {
+                baseUrl = anthropicBaseUrl
+            }
+            httpClient = HttpClient(MockEngine { request ->
+                capturedUrl = request.url.toString()
+                respondMessage()
+            }) {
+                installAnthropic(this@Anthropic)
+            }
+        }
+        anthropic.messages.create { +"Hi" }
+        return capturedUrl!!
+    }
+
+    @Test
+    fun `should resolve default baseUrl to the Anthropic messages endpoint`() = runTest {
+        // given
+        // the default baseUrl
+
+        // when
+        val url = captureMessagesRequestUrl()
+
+        // then
+        assert(url == "https://api.anthropic.com/v1/messages")
+    }
+
+    @Test
+    fun `should preserve baseUrl path prefix when composing the messages endpoint URL`() = runTest {
+        // given
+        val baseUrl = "https://api.example.com/anthropic"
+
+        // when
+        val url = captureMessagesRequestUrl(baseUrl)
+
+        // then
+        assert(url == "https://api.example.com/anthropic/v1/messages")
+    }
+
+    @Test
+    fun `should not double the slash when baseUrl has a trailing slash`() = runTest {
+        // given
+        val baseUrl = "https://api.example.com/anthropic/"
+
+        // when
+        val url = captureMessagesRequestUrl(baseUrl)
+
+        // then
+        assert(url == "https://api.example.com/anthropic/v1/messages")
     }
 
 }

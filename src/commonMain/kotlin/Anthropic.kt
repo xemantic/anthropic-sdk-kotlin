@@ -37,6 +37,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlin.contracts.ExperimentalContracts
+import kotlin.contracts.InvocationKind
+import kotlin.contracts.contract
 
 /**
  * The default Anthropic API base.
@@ -58,52 +61,40 @@ expect val missingApiKeyMessage: String
  *
  * @param block the config block to set up the API access.
  */
+@OptIn(ExperimentalContracts::class)
 fun Anthropic(
     block: Anthropic.Config.() -> Unit = {}
 ): Anthropic {
+
+    contract {
+        callsInPlace(block, InvocationKind.EXACTLY_ONCE)
+    }
+
     val config = Anthropic.Config().apply(block)
     val apiKey = if (config.apiKey != null) config.apiKey else envApiKey
     if (apiKey == null) {
         throw AnthropicConfigException(missingApiKeyMessage)
     }
+
     return Anthropic(
-        apiKey = apiKey,
-        anthropicVersion = config.anthropicVersion,
-        anthropicBeta = if (config.anthropicBeta.isEmpty()) null else config.anthropicBeta.joinToString(","),
-        baseUrl = config.baseUrl,
-        defaultModel = config.defaultModel,
-        defaultMaxTokens = config.defaultMaxTokens,
-        defaultTools = config.defaultTools,
-        directBrowserAccess = config.directBrowserAccess,
-        logLevel = if (config.logHttp) LogLevel.ALL else LogLevel.NONE,
-        useXApiKeyHeader = config.useXApiKeyHeader,
-        useAuthorizationBearerHeader = config.useAuthorizationBearerHeader,
-        httpClientConfig = config.httpClientConfig
+        config = config,
+        httpClient = config.httpClient()
     )
-} // TODO this can be a second constructor, then toolMap can be private
+}
 
 class Anthropic internal constructor(
-    val apiKey: String,
-    val anthropicVersion: String,
-    val anthropicBeta: String?,
-    val baseUrl: String,
-    val defaultModel: String,
-    val defaultMaxTokens: Int,
-    val defaultTools: List<Tool>?,
-    val directBrowserAccess: Boolean,
-    val logLevel: LogLevel,
-    val useXApiKeyHeader: Boolean,
-    val useAuthorizationBearerHeader: Boolean,
-    httpClientConfig: HttpClientConfig<*>.() -> Unit
+    config: Config,
+    private val httpClient: HttpClient
 ) {
 
     class Config {
-        var apiKey: String? = null
+        var apiKey: String? = envApiKey
         var anthropicVersion: String = DEFAULT_ANTHROPIC_VERSION
         var anthropicBeta: List<String> = emptyList()
         var baseUrl: String = ANTHROPIC_API_BASE_URL
         var defaultModel: String = Model.DEFAULT.id
         var defaultMaxTokens: Int = Model.DEFAULT.maxOutput
+        var logLevel: LogLevel = LogLevel.NONE
 
         fun defaultModel(model: Model) {
             defaultModel = model.id
@@ -117,28 +108,36 @@ class Anthropic internal constructor(
         var defaultTools: List<Tool>? = null
 
         var directBrowserAccess: Boolean = false
-        var logHttp: Boolean = false
 
         var useXApiKeyHeader: Boolean = true
 
         var useAuthorizationBearerHeader: Boolean = false
 
         /**
-         * Additional configuration applied to the underlying ktor [HttpClient]
-         * after all SDK defaults. Use it to install custom plugins (e.g. `HttpTimeout`)
-         * or to add a [defaultRequest] block with extra headers, such as
-         * `Authorization: Bearer ...` when routing through a gateway.
+         * The ktor [HttpClient] to use as a base for API calls. When `null` (the default),
+         * the SDK creates its own client with the platform-default engine. When provided,
+         * the SDK derives its actual client from it via [HttpClient.config], layering the
+         * required plugins (`SSE`, `ContentNegotiation`, `HttpRequestRetry`, response
+         * validation) and default headers on top — the provided instance itself is not mutated.
+         *
+         * Use it to select a specific engine (e.g. `MockEngine` in tests), install custom
+         * plugins like `HttpTimeout`, or add a [defaultRequest] block with extra headers,
+         * such as `Authorization: Bearer ...` when routing through a gateway.
          *
          * Multiple [defaultRequest] blocks accumulate in ktor 3.x, so SDK-set
          * headers (`x-api-key`, `anthropic-version`, ...) are preserved rather
-         * than replaced. Avoid re-installing plugins the SDK already configures
+         * than replaced. Avoid installing plugins the SDK already configures
          * (`SSE`, `ContentNegotiation`, `Logging`, `HttpRequestRetry`) — doing
          * so will fail at install time or silently override SDK behavior.
          */
-        var httpClientConfig: HttpClientConfig<*>.() -> Unit = {}
+        var httpClient: HttpClient? = null
 
         operator fun Beta.unaryPlus() {
             anthropicBeta += this.id
+        }
+
+        fun httpClient(): HttpClient = httpClient ?: HttpClient {
+            installAnthropic(this@Config)
         }
 
     }
@@ -152,71 +151,11 @@ class Anthropic internal constructor(
         WEB_FETCH_2025_09_10("web-fetch-2025-09-10")
     }
 
-    private val client = HttpClient {
+    private val messagesUrl: String = "${config.baseUrl.trimEnd('/')}/v1/messages"
 
-        val retriableResponses = setOf(
-            HttpStatusCode.RequestTimeout,
-            HttpStatusCode.Conflict,
-            HttpStatusCode.TooManyRequests,
-            HttpStatusCode.InternalServerError
-        )
-
-        // declaration order matters :(
-        install(SSE)
-
-        HttpResponseValidator {
-            validateResponse { response ->
-                if (response.status != HttpStatusCode.OK
-                    && !(response.status in retriableResponses || response.status.value >= 500)) {
-                    val bytes = response.readRawBytes()
-                    val errorString = bytes.decodeToString()
-                    val errorResponse = anthropicJson.decodeFromString<ErrorResponse>(errorString)
-                    throw AnthropicApiException(
-                        error = errorResponse.error,
-                        httpStatusCode = response.status
-                    )
-                }
-            }
-        }
-
-        install(ContentNegotiation) {
-            json(anthropicJson)
-        }
-
-        if (logLevel != LogLevel.NONE) {
-            install(Logging) {
-                level = logLevel
-            }
-        }
-
-        install(HttpRequestRetry) {
-            exponentialDelay()
-            maxRetries = 5
-            retryIf { _, response ->
-                response.status in retriableResponses || response.status.value >= 500
-            }
-        }
-
-        defaultRequest {
-            if (useXApiKeyHeader) {
-                header("x-api-key", apiKey)
-            }
-            if (useAuthorizationBearerHeader) {
-                header(HttpHeaders.Authorization, "Bearer $apiKey")
-            }
-            header("anthropic-version", anthropicVersion)
-            if (anthropicBeta != null) {
-                header("anthropic-beta", anthropicBeta)
-            }
-            if (directBrowserAccess) {
-                header("anthropic-dangerous-direct-browser-access", true)
-            }
-        }
-
-        httpClientConfig()
-    }
-
-    private val messagesUrl: String = "${baseUrl.trimEnd('/')}/v1/messages"
+    private val defaultModel = config.defaultModel
+    private val defaultMaxTokens = config.defaultMaxTokens
+    private val defaultTools = config.defaultTools
 
     inner class Messages {
 
@@ -232,7 +171,7 @@ class Anthropic internal constructor(
         private suspend fun create(
             request: MessageRequest
         ): MessageResponse {
-            val apiResponse = client.post(messagesUrl) {
+            val apiResponse = httpClient.post(messagesUrl) {
                 contentType(ContentType.Application.Json)
                 setBody(request)
             }
@@ -259,7 +198,7 @@ class Anthropic internal constructor(
             }.build()
 
             try {
-                client.sse(
+                httpClient.sse(
                     urlString = messagesUrl,
                     request = {
                         method = HttpMethod.Post
@@ -302,4 +241,71 @@ class AnthropicConfigException(
     cause: Throwable? = null
 ) : AnthropicException(
     msg, cause
+)
+
+fun HttpClientConfig<*>.installAnthropic(
+    config: Anthropic.Config
+) {
+
+    //config.validate()
+
+    // declaration order matters :(
+    install(SSE)
+
+    HttpResponseValidator {
+        validateResponse { response ->
+            if (response.status != HttpStatusCode.OK
+                && !(response.status in retriableStatusCodes || response.status.value >= 500)) {
+                val bytes = response.readRawBytes()
+                val errorString = bytes.decodeToString()
+                val errorResponse = anthropicJson.decodeFromString<ErrorResponse>(errorString)
+                throw AnthropicApiException(
+                    error = errorResponse.error,
+                    httpStatusCode = response.status
+                )
+            }
+        }
+    }
+
+    install(ContentNegotiation) {
+        json(anthropicJson)
+    }
+
+    if (config.logLevel != LogLevel.NONE) {
+        install(Logging) {
+            level = config.logLevel
+        }
+    }
+
+    install(HttpRequestRetry) {
+        exponentialDelay()
+        maxRetries = 5
+        retryIf { _, response ->
+            response.status in retriableStatusCodes || response.status.value >= 500
+        }
+    }
+
+    defaultRequest {
+        if (config.useXApiKeyHeader) {
+            header("x-api-key", config.apiKey)
+        }
+        if (config.useAuthorizationBearerHeader) {
+            header(HttpHeaders.Authorization, "Bearer ${config.apiKey}")
+        }
+        header("anthropic-version", config.anthropicVersion)
+        if (config.anthropicBeta.isNotEmpty()) {
+            header("anthropic-beta", config.anthropicBeta.joinToString())
+        }
+        if (config.directBrowserAccess) {
+            header("anthropic-dangerous-direct-browser-access", true)
+        }
+    }
+
+}
+
+private val retriableStatusCodes = setOf<HttpStatusCode>(
+    RequestTimeout,
+    Conflict,
+    TooManyRequests,
+    InternalServerError
 )

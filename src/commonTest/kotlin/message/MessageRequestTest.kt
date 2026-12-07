@@ -45,7 +45,7 @@ class MessageRequestTest {
         // then
         json sameAsJson """
             {
-              "model": "claude-sonnet-4-6",
+              "model": "claude-sonnet-5-5",
               "messages": [
                 {
                   "role": "user",
@@ -57,7 +57,7 @@ class MessageRequestTest {
                   ]
                 }
               ],
-              "max_tokens": 64000
+              "max_tokens": 128000
             }
         """.trimIndent()
         // Note: max_tokens value will default to the max for a given model
@@ -79,7 +79,7 @@ class MessageRequestTest {
         // then
         json sameAsJson """
             {
-              "model": "claude-sonnet-4-6",
+              "model": "claude-sonnet-5-5",
               "messages": [
                 {
                   "role": "user",
@@ -91,7 +91,7 @@ class MessageRequestTest {
                   ]
                 }
               ],
-              "max_tokens": 64000
+              "max_tokens": 128000
             }
         """.trimIndent()
         // Note: max_tokens value will default to the max for a given model
@@ -113,7 +113,7 @@ class MessageRequestTest {
         // then
         json sameAsJson """
             {
-              "model": "claude-sonnet-4-6",
+              "model": "claude-sonnet-5-5",
               "messages": [
                 {
                   "role": "user",
@@ -125,7 +125,7 @@ class MessageRequestTest {
                   ]
                 }
               ],
-              "max_tokens": 64000
+              "max_tokens": 128000
             }
         """.trimIndent()
         // Note: max_tokens value will default to the max for a given model
@@ -177,7 +177,7 @@ class MessageRequestTest {
         // then
         json sameAsJson """
             {
-              "model": "claude-sonnet-4-6",
+              "model": "claude-sonnet-5-5",
               "messages": [
                 {
                   "role": "user",
@@ -189,7 +189,7 @@ class MessageRequestTest {
                   ]
                 }
               ],
-              "max_tokens": 64000,
+              "max_tokens": 128000,
               "tools": [
                 {
                   "name": "computer",
@@ -256,7 +256,7 @@ class MessageRequestTest {
         // then
         json sameAsJson """
             {
-              "model": "claude-sonnet-4-6",
+              "model": "claude-sonnet-5-5",
               "messages": [
                 {
                   "role": "user",
@@ -268,7 +268,7 @@ class MessageRequestTest {
                   ]
                 }
               ],
-              "max_tokens": 64000,
+              "max_tokens": 128000,
               "tool_choice": {
                 "type": "tool",
                 "name": "get_weather",
