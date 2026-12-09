@@ -29,7 +29,7 @@ public class JavaAnthropicTest {
     public void shouldSendMessage() {
         // given
         var anthropic = JavaAnthropic.create(config -> {
-            config.defaultModel(Model.Companion.getCLAUDE_HAIKU_4_5_20251001());
+            config.defaultModel(Model.CLAUDE_HAIKU_4_5_20251001);
         });
 
         // when
