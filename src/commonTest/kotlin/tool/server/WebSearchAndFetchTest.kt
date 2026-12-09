@@ -23,6 +23,7 @@ import com.xemantic.ai.anthropic.content.WebSearchServerToolUse
 import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.message.plusAssign
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.ai.anthropic.tool.WebFetch
 import com.xemantic.ai.anthropic.tool.WebSearch

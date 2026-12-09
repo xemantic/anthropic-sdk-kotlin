@@ -20,7 +20,6 @@ import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.content.ToolResult
 import com.xemantic.ai.anthropic.content.ToolUse
 import com.xemantic.ai.anthropic.message.Message
-import com.xemantic.ai.anthropic.message.Role
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.message.plusAssign
 import com.xemantic.ai.anthropic.test.testAnthropic
@@ -78,7 +77,7 @@ class GetWeatherToolTest {
 
         // then
         toolResults should {
-            have(role == Role.USER)
+            have(role == "user")
             have(content.size == 1)
             content[0] should {
                 be<ToolResult>()

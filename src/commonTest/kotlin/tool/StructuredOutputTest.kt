@@ -21,6 +21,7 @@ import com.xemantic.ai.anthropic.content.Source
 import com.xemantic.ai.anthropic.content.ToolUse
 import com.xemantic.ai.anthropic.json.prettyAnthropicJson
 import com.xemantic.ai.anthropic.message.Message
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.kotlin.test.have

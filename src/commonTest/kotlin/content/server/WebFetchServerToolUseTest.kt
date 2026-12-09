@@ -21,6 +21,7 @@ import com.xemantic.ai.anthropic.content.copy
 import com.xemantic.ai.anthropic.content.Content
 import com.xemantic.ai.anthropic.content.WebFetchServerToolUse
 import com.xemantic.ai.anthropic.json.anthropicJson
+import com.xemantic.ai.anthropic.tool.Input
 import com.xemantic.ai.anthropic.tool.WebFetch
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
@@ -35,7 +36,7 @@ class WebFetchServerToolUseTest {
     fun `should create WebFetchServerToolUse`() {
         WebFetchServerToolUse {
             id = "tool_123"
-            input = WebFetch.Input(url = "https://example.com")
+            input = WebFetch.Input { url = "https://example.com" }
             cacheControl = CacheControl.Ephemeral()
         } should {
             be<WebFetchServerToolUse>()
@@ -63,9 +64,9 @@ class WebFetchServerToolUseTest {
     fun `should return JSON for WebFetchServerToolUse toString`() {
         WebFetchServerToolUse {
             id = "tool_456"
-            input = WebFetch.Input(
+            input = WebFetch.Input {
                 url = "https://www.anthropic.com"
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }.toString() sameAsJson """
             {
@@ -87,9 +88,9 @@ class WebFetchServerToolUseTest {
         // given
         val toolUse = WebFetchServerToolUse {
             id = "tool_456"
-            input = WebFetch.Input(
+            input = WebFetch.Input {
                 url = "https://www.anthropic.com"
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }
 
@@ -152,7 +153,7 @@ class WebFetchServerToolUseTest {
     fun `should copy WebFetchServerToolUse`() {
         WebFetchServerToolUse {
             id = "tool_abc"
-            input = WebFetch.Input(url = "https://original.com")
+            input = WebFetch.Input { url = "https://original.com" }
             cacheControl = CacheControl.Ephemeral()
         }.copy {} should {
             have(id == "tool_abc")
@@ -170,11 +171,11 @@ class WebFetchServerToolUseTest {
     fun `should copy WebFetchServerToolUse while altering properties`() {
         WebFetchServerToolUse {
             id = "tool_303"
-            input = WebFetch.Input(url = "https://old.com")
+            input = WebFetch.Input { url = "https://old.com" }
             cacheControl = null
         }.copy {
             id = "tool_404"
-            input = WebFetch.Input(url = "https://new.com")
+            input = WebFetch.Input { url = "https://new.com" }
             cacheControl = CacheControl.Ephemeral()
         } should {
             have(id == "tool_404")

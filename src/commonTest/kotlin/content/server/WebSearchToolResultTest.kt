@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,10 +17,7 @@
 package com.xemantic.ai.anthropic.content.server
 
 import com.xemantic.ai.anthropic.cache.CacheControl
-import com.xemantic.ai.anthropic.content.copy
-import com.xemantic.ai.anthropic.content.Content
-import com.xemantic.ai.anthropic.content.WebSearchResult
-import com.xemantic.ai.anthropic.content.WebSearchToolResult
+import com.xemantic.ai.anthropic.content.*
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
@@ -164,7 +161,7 @@ class WebSearchToolResultTest {
             "unavailable" to WebSearchToolResult.Error.Code.UNAVAILABLE
         )
 
-        errorCodes.forEach { (jsonCode, enumValue) ->
+        errorCodes.forEach { [jsonCode, enumValue] ->
             anthropicJson.decodeFromString<Content>(
                 """
                 {
@@ -191,15 +188,15 @@ class WebSearchToolResultTest {
     fun `should return string representation of WebSearchToolResult with Results`() {
         val result = WebSearchToolResult {
             toolUseId = "toolu_string"
-            content = WebSearchToolResult.Results(
+            content = WebSearchToolResult.Results {
                 results = listOf(
-                    WebSearchResult(
-                        title = "ToString Test",
-                        url = "https://tostring.com",
+                    WebSearchResult {
+                        title = "ToString Test"
+                        url = "https://tostring.com"
                         encryptedContent = "str123"
-                    )
+                    }
                 )
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }
 
@@ -287,9 +284,9 @@ class WebSearchToolResultTest {
         // when
         val copy = original.copy {
             toolUseId = "toolu_new"
-            content = WebSearchToolResult.Error(
+            content = WebSearchToolResult.Error {
                 errorCode = WebSearchToolResult.Error.Code.QUERY_TOO_LONG
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }
 

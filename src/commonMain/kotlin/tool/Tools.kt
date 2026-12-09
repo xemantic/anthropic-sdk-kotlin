@@ -27,8 +27,11 @@ import com.xemantic.ai.anthropic.json.toPrettyJson
 import com.xemantic.ai.tool.schema.JsonSchema
 import com.xemantic.ai.tool.schema.ObjectSchema
 import com.xemantic.ai.tool.schema.generator.jsonSchemaOf
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
 import kotlinx.serialization.*
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
@@ -45,59 +48,106 @@ abstract class Tool {
 
 }
 
-@Serializable
-class DefaultTool private constructor(
+/**
+ * A tool defined by the client.
+ *
+ * @property eagerInputStreaming whether the input of the tool is streamed
+ *   as it is generated, without being buffered and validated by the API.
+ * @property deferLoading whether the definition of the tool is left out of
+ *   the context until the tool is found by a tool search.
+ * @property additionalProperties the JSON properties not declared by this class.
+ */
+@Serializable(with = DefaultToolSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class DefaultTool(
     override val name: String,
     override val description: String? = null,
     @SerialName("input_schema")
     override val inputSchema: JsonSchema? = null,
     @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val cacheControl: CacheControl? = null,
+    @SerialName("eager_input_streaming")
+    val eagerInputStreaming: Boolean? = null,
+    @SerialName("defer_loading")
+    val deferLoading: Boolean? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
 ) : Tool() {
 
-    class Builder {
-
-        var name: String? = null
-        var description: String? = null
-        var inputSchema: JsonSchema? = null
-        var cacheControl: CacheControl? = null
-
-        fun build(): DefaultTool = DefaultTool(
-            requireNotNull(name) { "Tool must have a 'name'" },
-            description,
-            inputSchema,
-            cacheControl
-        )
-
-    }
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
-@Serializable
-abstract class BuiltInTool<Input>(
+/**
+ * Keeps the JSON properties not declared by the [DefaultTool]
+ * in its [DefaultTool.additionalProperties].
+ */
+object DefaultToolSerializer : AdditionalPropertiesSerializer<DefaultTool>(
+    DefaultTool.generatedSerializer()
+)
+
+/**
+ * A tool defined by Anthropic, which this version of the SDK does not know,
+ * e.g. a server tool introduced to the API after this SDK was released.
+ *
+ * @property type the versioned type of the tool, e.g. `advisor_20260301`.
+ * @property additionalProperties the remaining JSON properties of the tool.
+ */
+@Serializable(with = UnknownToolSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class UnknownTool(
+    val type: String,
     override val name: String,
-    val type: String
+    @SerialName("cache_control")
+    override val cacheControl: CacheControl? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
 ) : Tool() {
 
-    @SerialName("cache_control")
-    override val cacheControl: CacheControl? = null
+    override val description: String? get() = null
 
-    @SerialName("input_schema")
-    override val inputSchema: JsonSchema? = null
+    override val inputSchema: JsonSchema? get() = null
 
-    override val description: String? = null
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
-@OptIn(ExperimentalSerializationApi::class)
+/**
+ * Keeps the JSON properties not declared by the [UnknownTool]
+ * in its [UnknownTool.additionalProperties].
+ */
+object UnknownToolSerializer : AdditionalPropertiesSerializer<UnknownTool>(
+    UnknownTool.generatedSerializer()
+)
+
+/**
+ * A tool defined by Anthropic, and known to this SDK.
+ *
+ * @param Input the type of the input the tool is used with.
+ */
+@Serializable
+abstract class BuiltInTool<Input> : Tool() {
+
+    /**
+     * The versioned type of the tool, e.g. `bash_20250124`.
+     */
+    abstract val type: String
+
+    override val description: String? get() = null
+
+    override val inputSchema: JsonSchema? get() = null
+
+}
+
 inline fun <reified T> toolName(): String =
     serializer<T>().descriptor.serialName.normalizedToolName
 
-@OptIn(ExperimentalSerializationApi::class)
 inline fun <reified T> Tool(
     name: String? = toolName<T>(),
     description: String? = null,
-    builder: DefaultTool.Builder.() -> Unit = {},
+    crossinline builder: DefaultToolBuilder.() -> Unit = {},
 ): Tool {
 
     val schema = jsonSchemaOf<T>()
@@ -105,14 +155,14 @@ inline fun <reified T> Tool(
         "Tool input class must be an object"
     }
 
-    return DefaultTool.Builder().also {
-        it.name = name
-        it.description = schema.description ?: description
-        it.inputSchema = schema.copy {
+    return DefaultTool {
+        this.name = name
+        this.description = schema.description ?: description
+        inputSchema = schema.copy {
             this.description = null
         }
-        it.builder()
-    }.build()
+        builder()
+    }
 
 }
 
@@ -123,65 +173,36 @@ sealed class ToolChoice {
         val disableParallelToolUse: Boolean?
     }
 
-    @Serializable
+    @Serializable(with = ToolChoiceAutoSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("auto")
-    class Auto private constructor(
+    @DataApi
+    class Auto(
         @SerialName("disable_parallel_tool_use")
-        override val disableParallelToolUse: Boolean? = null
-    ) : ToolChoice(), ParallelControl {
+        override val disableParallelToolUse: Boolean? = null,
+        val additionalProperties: Map<String, JsonElement?>? = null
+    ) : ToolChoice(), ParallelControl
 
-        class Builder {
-
-            var disableParallelToolUse: Boolean? = null
-
-            fun build(): Auto = Auto(
-                disableParallelToolUse = disableParallelToolUse
-            )
-
-        }
-
-    }
-
-    @Serializable
+    @Serializable(with = ToolChoiceAnySerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("any")
-    class Any private constructor(
+    @DataApi
+    class Any(
         @SerialName("disable_parallel_tool_use")
-        override val disableParallelToolUse: Boolean? = null
-    ) : ToolChoice(), ParallelControl {
+        override val disableParallelToolUse: Boolean? = null,
+        val additionalProperties: Map<String, JsonElement?>? = null
+    ) : ToolChoice(), ParallelControl
 
-        class Builder {
-
-            var disableParallelToolUse: Boolean? = null
-
-            fun build(): Any = Any(
-                disableParallelToolUse = disableParallelToolUse
-            )
-
-        }
-
-    }
-
-    @Serializable
+    @Serializable(with = ToolChoiceToolSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("tool")
-    class Tool private constructor(
+    @DataApi
+    class Tool(
         val name: String,
         @SerialName("disable_parallel_tool_use")
-        override val disableParallelToolUse: Boolean? = null
-    ) : ToolChoice(), ParallelControl {
-
-        class Builder {
-
-            var name: String? = null
-            var disableParallelToolUse: Boolean? = null
-
-            fun build(): Tool = Tool(
-                name = requireNotNull(name) { "name cannot be null" },
-                disableParallelToolUse = disableParallelToolUse
-            )
-
-        }
-
-    }
+        override val disableParallelToolUse: Boolean? = null,
+        val additionalProperties: Map<String, JsonElement?>? = null
+    ) : ToolChoice(), ParallelControl
 
     @Serializable
     @SerialName("none")
@@ -189,29 +210,56 @@ sealed class ToolChoice {
 
     companion object {
 
-        fun Auto(
-            block: Auto.Builder.() -> Unit = {}
-        ): Auto = Auto.Builder().apply(block).build()
-
-        fun Any(
-            block: Any.Builder.() -> Unit = {}
-        ): Any = Any.Builder().apply(block).build()
-
+        /**
+         * Creates the choice of the tool of the [name].
+         *
+         * @param name the name of the tool.
+         * @param block the optional configuration of the remaining properties.
+         */
         fun Tool(
             name: String,
-            block: Tool.Builder.() -> Unit = {}
-        ): Tool = Tool.Builder().also {
-            it.name = name
-            block(it)
+            block: ToolChoiceToolBuilder.() -> Unit = {}
+        ): Tool = ToolChoiceToolBuilder().apply {
+            this.name = name
+            block()
         }.build()
 
+        /**
+         * Creates the choice of the tool named after the [T] class.
+         *
+         * @param block the optional configuration of the remaining properties.
+         */
         inline fun <reified T> Tool(
-            noinline block: Tool.Builder.() -> Unit = {}
+            noinline block: ToolChoiceToolBuilder.() -> Unit = {}
         ): Tool = Tool(toolName<T>(), block)
 
     }
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [ToolChoice.Auto]
+ * in its [ToolChoice.Auto.additionalProperties].
+ */
+object ToolChoiceAutoSerializer : AdditionalPropertiesSerializer<ToolChoice.Auto>(
+    ToolChoice.Auto.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [ToolChoice.Any]
+ * in its [ToolChoice.Any.additionalProperties].
+ */
+object ToolChoiceAnySerializer : AdditionalPropertiesSerializer<ToolChoice.Any>(
+    ToolChoice.Any.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [ToolChoice.Tool]
+ * in its [ToolChoice.Tool.additionalProperties].
+ */
+object ToolChoiceToolSerializer : AdditionalPropertiesSerializer<ToolChoice.Tool>(
+    ToolChoice.Tool.generatedSerializer()
+)
 
 @PublishedApi
 internal val String.normalizedToolName: String
@@ -240,7 +288,7 @@ class Toolbox private constructor(
         var json: Json = anthropicJson
 
         inline fun <reified T> tool(
-            builder: DefaultTool.Builder.() -> Unit = {}, // TODO test builder
+            crossinline builder: DefaultToolBuilder.() -> Unit = {}, // TODO test builder
             name: String = toolName<T>(),
             noinline block: suspend T.() -> Any = { "ok" }
         ) {
@@ -272,7 +320,7 @@ class Toolbox private constructor(
 
         fun build(): Toolbox = Toolbox(
             tools = toolMap.values.map { it.tool },
-            handlerMap = toolMap.mapValues { (_, entry) -> entry.handler() },
+            handlerMap = toolMap.mapValues { [_, entry] -> entry.handler() },
             exceptionHandler = exceptionHandler,
             json = json
         )

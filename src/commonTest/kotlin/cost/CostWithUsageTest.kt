@@ -25,6 +25,8 @@ import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.sameAs
 import com.xemantic.kotlin.test.should
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 
 class CostWithUsageTest {
@@ -77,10 +79,10 @@ class CostWithUsageTest {
 
         // then
         assert(
-            counts == UsageCounts.ZERO.copy(
-                inputTokens = 1000,
+            counts == UsageCounts {
+                inputTokens = 1000
                 outputTokens = 200
-            )
+            }
         )
     }
 
@@ -145,7 +147,7 @@ class CostWithUsageTest {
     @Test
     fun `should sum UsageCounts beyond Int range`() {
         // given
-        val counts = UsageCounts.ZERO.copy(inputTokens = Int.MAX_VALUE.toLong())
+        val counts = UsageCounts { inputTokens = Int.MAX_VALUE.toLong() }
 
         // when
         val result = counts + counts
@@ -163,12 +165,12 @@ class CostWithUsageTest {
         }
 
         // when
-        val priced = usage.pricedBy(Model.DEFAULT)
+        val priced = usage.pricedBy(Model.CLAUDE_SONNET_5_5)
 
         // then
         priced should {
             have(this@should.usage == usage.toCounts())
-            have(cost == Model.DEFAULT.costOf(usage))
+            have(cost == Model.CLAUDE_SONNET_5_5.costOf(usage))
         }
     }
 
@@ -180,7 +182,7 @@ class CostWithUsageTest {
             inputTokens = 100
             outputTokens = 50
         }
-        val priced = usage.pricedBy(Model.DEFAULT)
+        val priced = usage.pricedBy(Model.CLAUDE_SONNET_5_5)
 
         // when
         costWithUsage += priced
@@ -199,7 +201,7 @@ class CostWithUsageTest {
         val priced = Usage {
             inputTokens = 100
             outputTokens = 50
-        }.pricedBy(Model.DEFAULT)
+        }.pricedBy(Model.CLAUDE_SONNET_5_5)
 
         // when
         val result = priced + CostWithUsage.ZERO
@@ -278,6 +280,40 @@ class CostWithUsageTest {
               }
             }
         """.trimIndent()
+    }
+
+    @Test
+    fun `should read UsageCounts stored before a count was added`() {
+        // given
+        val json = """{"inputTokens":1000,"outputTokens":200}"""
+
+        // when
+        val counts = Json.decodeFromString<UsageCounts>(json)
+
+        // then
+        assert(
+            counts == UsageCounts {
+                inputTokens = 1000
+                outputTokens = 200
+            }
+        )
+    }
+
+    @Test
+    fun `should retain the properties of CostWithUsage stored by a newer version`() {
+        // given
+        val json = """{"cost":{"inputTokens":"0.003","outputTokens":"0.003","cache5mCreationInputTokens":"0","cache1hCreationInputTokens":"0","cacheReadInputTokens":"0"},"usage":{"inputTokens":1000,"outputTokens":200,"futureRequests":3},"session":"foo"}"""
+
+        // when
+        val costWithUsage = Json.decodeFromString<CostWithUsage>(json)
+
+        // then
+        costWithUsage should {
+            have(usage.inputTokens == 1000L)
+            have(usage.additionalProperties == mapOf("futureRequests" to JsonPrimitive(3)))
+            have(additionalProperties == mapOf("session" to JsonPrimitive("foo")))
+        }
+        assert(Json.encodeToString(costWithUsage) == json)
     }
 
 }

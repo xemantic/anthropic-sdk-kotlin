@@ -23,6 +23,7 @@ import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.message.plusAssign
 import com.xemantic.ai.anthropic.message.toMessageResponse
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.env
 import com.xemantic.ai.anthropic.thinking.ThinkingConfig
 import com.xemantic.ai.anthropic.tool.Toolbox
@@ -69,7 +70,7 @@ class MoonshotTest {
 
         // then
         response should {
-            have(role == ASSISTANT)
+            have(role == "assistant")
             have("Kimi" in model)
             have(stopReason == EndTurn)
             have(content.size == 1)
@@ -99,7 +100,7 @@ class MoonshotTest {
 
         // then
         response should {
-            have(role == ASSISTANT)
+            have(role == "assistant")
             have("Kimi" in model)
             have(stopReason == EndTurn)
             content[0] should {

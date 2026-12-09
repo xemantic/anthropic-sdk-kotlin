@@ -22,6 +22,7 @@ import com.xemantic.ai.anthropic.error.ErrorResponse
 import com.xemantic.ai.anthropic.event.Event
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.message.MessageRequest
+import com.xemantic.ai.anthropic.message.MessageRequestBuilder
 import com.xemantic.ai.anthropic.message.MessageResponse
 import com.xemantic.ai.anthropic.tool.Tool
 import io.ktor.client.*
@@ -114,14 +115,13 @@ class Anthropic internal constructor(
         var anthropicBeta: List<String> = emptyList()
         var baseUrl: String = ANTHROPIC_API_BASE_URL
 
-        // the max output of the Model passed to the defaultModel function
-        private var defaultModelMaxOutput: Int? = null
-
-        var defaultModel: String = Model.DEFAULT.id
-            set(value) {
-                field = value
-                defaultModelMaxOutput = null
-            }
+        /**
+         * The model of a request which does not specify it. There is no model
+         * used implicitly: if it is not set here, every request has to specify the model.
+         *
+         * Note: assigning the id does not change the [defaultMaxTokens] set before.
+         */
+        var defaultModel: String? = null
 
         internal var explicitDefaultMaxTokens: Int? = null
             private set
@@ -129,32 +129,32 @@ class Anthropic internal constructor(
         /**
          * The `max_tokens` of a request which does not specify it.
          *
-         * Unless set explicitly, it is the max output of the [defaultModel]:
-         * the one of the [Model] passed to the [defaultModel] function, or the one
-         * of the predefined [Model] with the same id. For a [defaultModel] specified
-         * by an id which is not known to the SDK, it is [UNKNOWN_MODEL_DEFAULT_MAX_TOKENS],
-         * because the output limit of such a model is not known.
+         * It is set explicitly, or by the [defaultModel] function. Otherwise
+         * it is the max output of the predefined [Model] with the id of
+         * the [defaultModel], the [UNKNOWN_MODEL_DEFAULT_MAX_TOKENS] if this id
+         * is not known to the SDK, and `null` if there is no [defaultModel].
          *
-         * A request which changes the model without specifying `maxTokens`,
-         * uses the value set here explicitly, and otherwise the max output
-         * resolved in the same way for the model of this request.
-         *
-         * The value set explicitly is retained when the [defaultModel] changes,
-         * no matter if it is specified by an id or as a [Model].
+         * The value which is set applies also to a request changing the model by its id.
+         * If it is not set, such a request uses the max output resolved
+         * in the same way for its own model.
          */
-        var defaultMaxTokens: Int
+        var defaultMaxTokens: Int?
             get() = explicitDefaultMaxTokens
-                ?: defaultModelMaxOutput
-                ?: knownMaxOutput(defaultModel)
+                ?: defaultModel?.let { knownMaxOutput(it) }
             set(value) {
                 explicitDefaultMaxTokens = value
             }
 
         var logLevel: LogLevel = LogLevel.NONE
 
+        /**
+         * Sets the [defaultModel], and the [defaultMaxTokens] to the [Model.maxOutput],
+         * overwriting the value set before. To use another limit, set
+         * the [defaultMaxTokens] after calling this function.
+         */
         fun defaultModel(model: Model) {
             defaultModel = model.id
-            defaultModelMaxOutput = model.maxOutput
+            defaultMaxTokens = model.maxOutput
         }
 
         /**
@@ -254,8 +254,8 @@ class Anthropic internal constructor(
     val anthropicVersion: String = config.anthropicVersion
     val anthropicBeta: String? = config.anthropicBeta.toBetaHeader()
     val baseUrl: String = config.baseUrl
-    val defaultModel: String = config.defaultModel
-    val defaultMaxTokens: Int = config.defaultMaxTokens
+    val defaultModel: String? = config.defaultModel
+    val defaultMaxTokens: Int? = config.defaultMaxTokens
     private val explicitDefaultMaxTokens: Int? = config.explicitDefaultMaxTokens
     val defaultTools: List<Tool>? = config.defaultTools
     val directBrowserAccess: Boolean = config.directBrowserAccess
@@ -270,12 +270,12 @@ class Anthropic internal constructor(
     inner class Messages {
 
         suspend fun create(
-            block: MessageRequest.Builder.() -> Unit
+            block: MessageRequestBuilder.() -> Unit
         ): MessageResponse = create(
-            request = MessageRequest.Builder().apply {
+            request = MessageRequestBuilder().apply {
                 applyDefaults()
                 block(this)
-                resolveMaxTokens()
+                stream = null // streaming is requested with the stream function
             }.build()
         )
 
@@ -305,13 +305,12 @@ class Anthropic internal constructor(
         }
 
         fun stream(
-            block: MessageRequest.Builder.() -> Unit
+            block: MessageRequestBuilder.() -> Unit
         ): Flow<Event> = flow {
 
-            val request = MessageRequest.Builder().apply {
+            val request = MessageRequestBuilder().apply {
                 applyDefaults()
                 block()
-                resolveMaxTokens()
                 stream = true
             }.build()
 
@@ -341,20 +340,17 @@ class Anthropic internal constructor(
             }
         }
 
-        private fun MessageRequest.Builder.applyDefaults() {
-            model = defaultModel
+        private fun MessageRequestBuilder.applyDefaults() {
+            if (defaultModel != null) {
+                model = defaultModel
+            }
+            // otherwise the request defaults to the max output of its model
+            if (explicitDefaultMaxTokens != null) {
+                maxTokens = explicitDefaultMaxTokens
+            }
             if (defaultTools != null) {
                 tools = defaultTools
             }
-        }
-
-        // maxTokens depends on the model, which can be changed by the request
-        private fun MessageRequest.Builder.resolveMaxTokens() {
-            if (maxTokens != null) return
-            val model = model ?: return
-            maxTokens = explicitDefaultMaxTokens
-                ?: modelMaxOutput // the request specified the model as a Model
-                        ?: if (model == defaultModel) defaultMaxTokens else knownMaxOutput(model)
         }
 
     }
@@ -509,7 +505,7 @@ private suspend fun HttpResponse.toAnthropicApiException(): AnthropicApiExceptio
     )
 }
 
-private fun knownMaxOutput(
+internal fun knownMaxOutput(
     model: String
 ): Int = Model.predefined(model)?.maxOutput ?: UNKNOWN_MODEL_DEFAULT_MAX_TOKENS
 

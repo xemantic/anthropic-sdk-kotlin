@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,10 @@
 
 package com.xemantic.ai.anthropic.content
 
+import com.xemantic.ai.anthropic.citation.CharLocation
 import com.xemantic.ai.anthropic.citation.Citation
+import com.xemantic.ai.anthropic.citation.ContentBlockLocation
+import com.xemantic.ai.anthropic.citation.PageLocation
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
@@ -76,7 +79,7 @@ class TextWithCitationsTest {
                 }
               ]
             }
-            """
+            """.trimIndent()
         ) should {
             be<Text>()
             have(text == "the grass is green")
@@ -208,7 +211,7 @@ class TextWithCitationsTest {
               "type": "text",
               "text": "Simple text"
             }
-            """
+            """.trimIndent()
         ) should {
             be<Text>()
             have(text == "Simple text")

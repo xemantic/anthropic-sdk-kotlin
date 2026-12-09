@@ -41,9 +41,9 @@ class MessageResponseUseToolsTest {
         override fun toString() = "non-serializable"
     }
 
-    private val useFooResponse = MessageResponse(
-        id = "foo_42",
-        role = Role.ASSISTANT,
+    private val useFooResponse = MessageResponse {
+        id = "foo_42"
+        role = "assistant"
         content = listOf(
             ToolUse {
                 id = "bar_1234"
@@ -52,15 +52,15 @@ class MessageResponseUseToolsTest {
                     put("bar", JsonPrimitive("buzz"))
                 }
             }
-        ),
-        model = Model.CLAUDE_SONNET_4_5_20250929.id,
-        stopReason = StopReason.ToolUse,
-        stopSequence = null,
+        )
+        model = Model.CLAUDE_SONNET_4_5_20250929.id
+        stopReason = StopReason.ToolUse
+        stopSequence = null
         usage = Usage {
             inputTokens = 419
             outputTokens = 86
         }
-    )
+    }
 
     @Test
     fun `should return ok text if no action specified for the tool`() = runTest {
@@ -371,7 +371,7 @@ class MessageResponseUseToolsTest {
     fun `should throw exception if response StopReason is other than ToolUse`() = runTest {
         // given
         val toolbox = Toolbox { /* empty */ }
-        val response = useFooResponse.copy(stopReason = StopReason.EndTurn)
+        val response = useFooResponse.copy { stopReason = StopReason.EndTurn }
         val message = assertFailsWith<IllegalStateException> {
             response.useTools(toolbox)
         }.message

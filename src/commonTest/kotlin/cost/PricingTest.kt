@@ -62,13 +62,13 @@ class PricingTest {
     @Test
     fun `should apply Anthropic price modifiers with AnthropicPricing`() {
         // given
-        val pricing = AnthropicPricing(
-            standardRates = rates,
+        val pricing = AnthropicPricing {
+            standardRates = rates
             fastRates = Rates {
                 inputTokens = "2".dollarsPerMillion
                 outputTokens = "10".dollarsPerMillion
             }
-        )
+        }
 
         // when
         val cost = pricing.costOf(batchFastUsUsage)
@@ -83,11 +83,11 @@ class PricingTest {
     @Test
     fun `should price model of another provider with plain Rates`() {
         // given
-        val model = Model(
-            id = "other-provider-model",
-            contextWindow = 256000,
-            maxOutput = 32000,
-            messageBatchesApi = false,
+        val model = Model {
+            id = "other-provider-model"
+            contextWindow = 256000
+            maxOutput = 32000
+            messageBatchesApi = false
             pricing = Rates {
                 inputTokens = "0.60".dollarsPerMillion
                 outputTokens = "2.50".dollarsPerMillion
@@ -96,7 +96,7 @@ class PricingTest {
                 cacheReadInputTokens = "0.15".dollarsPerMillion
                 webSearchRequests = Money.ZERO
             }
-        )
+        }
 
         // when
         val cost = model.costOf(
@@ -132,13 +132,13 @@ class PricingTest {
                 cacheReadInputTokens = rates.cacheReadInputTokens * cached
             }
         }
-        val model = Model(
-            id = "other-provider-model",
-            contextWindow = 256000,
-            maxOutput = 32000,
-            messageBatchesApi = false,
-            pricing = pricing
-        )
+        val model = Model {
+            id = "other-provider-model"
+            contextWindow = 256000
+            maxOutput = 32000
+            messageBatchesApi = false
+            this.pricing = pricing
+        }
 
         // when
         val priced = Usage {

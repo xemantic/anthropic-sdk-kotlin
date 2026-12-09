@@ -16,96 +16,74 @@
 
 package com.xemantic.ai.anthropic.tool
 
+import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
-@SerialName("str_replace_based_edit_tool")
-class TextEditor private constructor(
+/**
+ * The text editor tool.
+ *
+ * @property type the versioned type of the tool.
+ * @property additionalProperties the JSON properties not declared by this class.
+ */
+@Serializable(with = TextEditorSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class TextEditor(
+    override val name: String = "str_replace_based_edit_tool",
+    override val type: String = "text_editor_20250728",
     @SerialName("max_characters")
-    val maxCharacters: Int? = null
-) : BuiltInTool<TextEditor.Input>(
-    name = "str_replace_based_edit_tool",
-    type = "text_editor_20250728"
-) {
+    val maxCharacters: Int? = null,
+    @SerialName("cache_control")
+    override val cacheControl: CacheControl? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
+) : BuiltInTool<TextEditor.Input>() {
 
     @Suppress("unused")
     enum class Command {
-
         @SerialName("view")
         VIEW,
-
         @SerialName("create")
         CREATE,
-
         @SerialName("str_replace")
         STR_REPLACE,
-
         @SerialName("insert")
         INSERT
     }
 
     @Serializable
-    class Input private constructor(
+    @DataApi
+    class Input(
         val command: Command,
         @SerialName("file_text")
-        val fileText: String?,
+        val fileText: String? = null,
         @SerialName("insert_line")
-        val insertLine: Int?,
+        val insertLine: Int? = null,
         @SerialName("new_str")
-        val newStr: String?,
+        val newStr: String? = null,
         @SerialName("old_str")
-        val oldStr: String?,
+        val oldStr: String? = null,
         @SerialName("path")
         val path: String,
         @SerialName("view_range")
-        val viewRange: List<Int>?
-    ) {
+        val viewRange: List<Int>? = null
+    )
 
-        class Builder {
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
-            var command: Command? = null
-            var fileText: String? = null
-            var insertLine: Int? = null
-            var newStr: String? = null
-            var oldStr: String? = null
-            var path: String? = null
-            var viewRange: List<Int>? = null
-
-            fun build(): Input = Input(
-                requireNotNull(command) { "command cannot be null" },
-                fileText,
-                insertLine,
-                newStr,
-                oldStr,
-                requireNotNull(path) { "path cannot be null" },
-                viewRange
-            )
-
-        }
-
-    }
-
-    class Builder {
-
-        var maxCharacters: Int? = null
-
-        fun build(): TextEditor = TextEditor(
-            maxCharacters = maxCharacters
-        )
-
-    }
-
-    companion object {
-
-        fun Input(
-            block: Input.Builder.() -> Unit
-        ): Input = Input.Builder().apply(block).build()
-
-        operator fun invoke(
-            block: TextEditor.Builder.() -> Unit = {},
-        ): TextEditor = TextEditor.Builder().apply(block).build()
-
-    }
+    companion object
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [TextEditor]
+ * in its [TextEditor.additionalProperties].
+ */
+object TextEditorSerializer : AdditionalPropertiesSerializer<TextEditor>(
+    TextEditor.generatedSerializer()
+)

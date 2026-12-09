@@ -19,7 +19,6 @@ package com.xemantic.ai.anthropic.cost
 import com.xemantic.ai.anthropic.Model
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.message.MessageResponse
-import com.xemantic.ai.anthropic.message.Role
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.usage.CacheCreation
 import com.xemantic.ai.anthropic.usage.ServerToolUsage
@@ -32,16 +31,16 @@ class CostReportTest {
     @Test
     fun `should render cost report table`() {
         // given
-        val model = Model.CLAUDE_SONNET_4_5_20250929
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val sonnet = Model.CLAUDE_SONNET_4_5_20250929
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 Text("bar")
-            ),
-            model = model.id,
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = sonnet.id
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 1000
                 outputTokens = 200
@@ -55,8 +54,8 @@ class CostReportTest {
                     webSearchRequests = 2
                 }
             }
-        )
-        val costWithUsage = response.usage.pricedBy(model)
+        }
+        val costWithUsage = response.usage.pricedBy(sonnet)
         val total = CostWithUsage.ZERO + costWithUsage
 
         // when

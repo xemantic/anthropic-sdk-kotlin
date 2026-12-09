@@ -230,7 +230,7 @@ class UsageTest {
         assertFails {
             Usage {}
         } should {
-            have(message == "inputTokens cannot be null")
+            have(message == "Cannot build Usage: missing required properties [inputTokens, outputTokens]")
         }
     }
 
@@ -261,11 +261,10 @@ class UsageTest {
     }
 
     @Test
-    fun `should fail to create CacheCreation instance without properties`() {
-        assertFails {
-            CacheCreation {}
-        } should {
-            have(message == "ephemeral5mInputTokens cannot be null")
+    fun `should create CacheCreation instance without properties`() {
+        CacheCreation {} should {
+            have(ephemeral5mInputTokens == null)
+            have(ephemeral1hInputTokens == null)
         }
     }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2024-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,11 +27,7 @@ import com.xemantic.ai.anthropic.location.UserLocation
 import com.xemantic.ai.anthropic.location.UserLocationUnknownSerializer
 import com.xemantic.ai.anthropic.message.MessageResponse
 import com.xemantic.ai.anthropic.tool.*
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.InternalSerializationApi
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.*
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.Decoder
@@ -115,7 +111,6 @@ private object ResponseSerializer : JsonContentPolymorphicSerializer<Response>(
 
 }
 
-@OptIn(InternalSerializationApi::class, ExperimentalSerializationApi::class)
 private class ServerToolUseWrapperSerializer<T : ServerToolUse<*>>(
     private val actualSerializer: KSerializer<T>
 ) : KSerializer<T> {
@@ -137,7 +132,7 @@ private class ServerToolUseWrapperSerializer<T : ServerToolUse<*>>(
         // Transform: ensure type is "server_tool_use"
         val transformed = buildJsonObject {
             put("type", JsonPrimitive("server_tool_use"))
-            element.jsonObject.forEach { (key, jsonValue) ->
+            element.jsonObject.forEach { [key, jsonValue] ->
                 if (key != "type") {
                     put(key, jsonValue)
                 }
@@ -155,16 +150,15 @@ private class ServerToolUseWrapperSerializer<T : ServerToolUse<*>>(
 
 }
 
+// null for the use of a server tool this version of the SDK does not know
 private fun selectServerToolUseDeserializer(
     element: JsonElement
 ) = when (
-    val name = element.jsonObject["name"]?.jsonPrimitive?.content
+    (element.jsonObject["name"] as? JsonPrimitive)?.contentOrNull
 ) {
     "web_search" -> WebSearchServerToolUse.serializer()
     "web_fetch" -> WebFetchServerToolUse.serializer()
-    else -> throw SerializationException(
-        "Unsupported ServerToolUse name: $name, element: $element"
-    )
+    else -> null
 }
 
 /**
@@ -222,6 +216,9 @@ object ContentSerializer : KSerializer<Content> {
             is Document -> serializeWithType(jsonEncoder, Document.serializer(), value, "document")
             is ThinkingBlock -> serializeWithType(jsonEncoder, ThinkingBlock.serializer(), value, "thinking")
             is RedactedThinkingBlock -> serializeWithType(jsonEncoder, RedactedThinkingBlock.serializer(), value, "redacted_thinking")
+            is ToolAddition -> serializeWithType(jsonEncoder, ToolAddition.serializer(), value, "tool_addition")
+            is ToolReference -> serializeWithType(jsonEncoder, ToolReference.serializer(), value, "tool_reference")
+            is UnknownContent -> serializeWithType(jsonEncoder, UnknownContent.serializer(), value, value.type)
             else -> throw SerializationException("Unsupported Content type: ${value::class}")
         }
     }
@@ -235,7 +232,7 @@ object ContentSerializer : KSerializer<Content> {
         val element = encoder.json.encodeToJsonElement(serializer, value)
         val withType = buildJsonObject {
             put("type", JsonPrimitive(typeName))
-            element.jsonObject.forEach { (key, jsonValue) ->
+            element.jsonObject.forEach { [key, jsonValue] ->
                 if (key != "type") {
                     put(key, jsonValue)
                 }
@@ -261,15 +258,20 @@ object ContentSerializer : KSerializer<Content> {
             "document" -> Document.serializer()
             "thinking" -> ThinkingBlock.serializer()
             "redacted_thinking" -> RedactedThinkingBlock.serializer()
-            else -> throw SerializationException(
-                "Unsupported Content type: $type, element: $tree"
+            "tool_addition" -> ToolAddition.serializer()
+            "tool_reference" -> ToolReference.serializer()
+            else -> null
+        } as KSerializer<Content>?
+        return if (serializer != null) {
+            // the type is a discriminator, not a property of the content
+            input.json.decodeFromJsonElement(
+                serializer,
+                JsonObject(tree.jsonObject - "type")
             )
-        } as KSerializer<Content>
-        // the type is a discriminator, not a property of the content
-        return input.json.decodeFromJsonElement(
-            serializer,
-            JsonObject(tree.jsonObject - "type")
-        )
+        } else {
+            // the type is the only thing known about such a content
+            input.json.decodeFromJsonElement(UnknownContent.serializer(), tree)
+        }
     }
 
 }
@@ -433,7 +435,7 @@ internal object WebFetchContentSerializer : KSerializer<WebFetchToolResult.WebFe
 
 object ToolSerializer : KSerializer<Tool> {
 
-    @OptIn(InternalSerializationApi::class, ExperimentalSerializationApi::class)
+    @OptIn(InternalSerializationApi::class)
     override val descriptor: SerialDescriptor = buildSerialDescriptor(
         serialName = "com.xemantic.ai.anthropic.tool.Tool",
         kind = SerialKind.CONTEXTUAL
@@ -450,6 +452,7 @@ object ToolSerializer : KSerializer<Tool> {
                 is WebFetch -> WebFetch.serializer()
                 else -> throw SerializationException("Unsupported BuiltInTool type: $value")
             }
+            is UnknownTool -> UnknownTool.serializer()
             else -> throw SerializationException("Unsupported Tool type: $value")
         }
         @Suppress("UNCHECKED_CAST")
@@ -459,18 +462,19 @@ object ToolSerializer : KSerializer<Tool> {
     override fun deserialize(decoder: Decoder): Tool {
         val input = decoder as JsonDecoder
         val tree = input.decodeJsonElement()
-        val type = tree.jsonObject["type"]
+        val type = (tree.jsonObject["type"] as? JsonPrimitive)?.contentOrNull
         @Suppress("UNCHECKED_CAST")
-        val serializer = if (type == null) {
+        val serializer = if (type == null || type == "custom") {
             DefaultTool.serializer()
         } else {
-            when (val name = tree.stringProperty("name")) {
+            when (tree.stringProperty("name")) {
                 "computer" -> Computer.serializer()
                 "str_replace_based_edit_tool" -> TextEditor.serializer()
                 "bash" -> Bash.serializer()
                 "web_search" -> WebSearch.serializer()
                 "web_fetch" -> WebFetch.serializer()
-                else -> throw SerializationException("Unsupported Tool name: $name")
+                // a tool defined by Anthropic, which this version of the SDK does not know
+                else -> UnknownTool.serializer()
             }
         } as KSerializer<Tool>
         return input.json.decodeFromJsonElement(serializer, tree)

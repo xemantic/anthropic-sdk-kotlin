@@ -16,12 +16,14 @@
 
 package com.xemantic.ai.anthropic.thinking
 
+import com.xemantic.ai.anthropic.message.model
 import com.xemantic.ai.anthropic.Model
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.content.ThinkingBlock
 import com.xemantic.ai.anthropic.error.AnthropicApiException
 import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.message.plusAssign
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.have
@@ -64,7 +66,7 @@ class ThinkingTest {
         val response = client.messages.create {
             thinking = ThinkingConfig.Enabled {
                 budgetTokens = 1024
-                display = ThinkingConfig.Display.OMITTED
+                display = ThinkingConfig.Display.Omitted
             }
             +"What is 27 * 453? Show your reasoning."
         }
@@ -161,7 +163,7 @@ class ThinkingTest {
         val response = client.messages.create {
             model(Model.CLAUDE_SONNET_4_6)
             thinking = ThinkingConfig.Adaptive {
-                display = ThinkingConfig.Display.OMITTED
+                display = ThinkingConfig.Display.Omitted
             }
             +"What is 27 * 453? Show your reasoning."
         }

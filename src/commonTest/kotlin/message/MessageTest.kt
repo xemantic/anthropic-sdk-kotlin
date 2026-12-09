@@ -19,6 +19,7 @@ package com.xemantic.ai.anthropic.message
 import com.xemantic.ai.anthropic.cache.CacheControl
 import com.xemantic.ai.anthropic.cache.Ephemeral
 import com.xemantic.ai.anthropic.content.Text
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.should
@@ -27,20 +28,20 @@ import kotlin.test.Test
 class MessageTest {
 
     @Test
-    fun `Default empty Message should have Role USER`() {
+    fun `Default empty Message should be the message of the user`() {
         Message() should {
-            have(role == Role.USER)
+            be<Message.User>()
+            have(role == "user")
             have(content.isEmpty())
         }
     }
 
     @Test
     fun `should copy Message without alterations`() {
-        Message {
-            role = Role.ASSISTANT
+        Message.Assistant {
             content = listOf(Text("foo"))
-        }.copy() should {
-            have(role == Role.ASSISTANT)
+        }.copy {} should {
+            have(role == "assistant")
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -51,17 +52,15 @@ class MessageTest {
     }
 
     @Test
-    fun `should copy Message while altering the role and content CacheControl`() {
-        Message {
-            role = Role.ASSISTANT
+    fun `should copy Message while altering content CacheControl`() {
+        Message.Assistant {
             content = listOf(Text("foo"))
         }.copy {
-            role = Role.USER
-            content = content.map {
+            content = content!!.map {
                 it.alterCacheControl(CacheControl.Ephemeral())
             }
         } should {
-            have(role == Role.USER)
+            have(role == "assistant")
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -84,7 +83,7 @@ class MessageTest {
         messages.addCacheBreakpoint() should {
             have(size == 1)
             first() should {
-                have(role == Role.USER)
+                have(role == "user")
                 have(content.size == 1)
                 content[0] should {
                     be<Text>()
@@ -113,7 +112,7 @@ class MessageTest {
         ) should {
             have(size == 1)
             first() should {
-                have(role == Role.USER)
+                have(role == "user")
                 have(content.size == 1)
                 content[0] should {
                     be<Text>()

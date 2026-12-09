@@ -70,16 +70,9 @@ abstract class CacheControl {
 
     }
 
-    companion object {
-
-        /**
-         * Creates the default [Ephemeral] cache control.
-         */
-        fun Ephemeral(): Ephemeral = Ephemeral {}
-
-    }
-
     override fun toString(): String = toPrettyJson()
+
+    companion object
 
 }
 

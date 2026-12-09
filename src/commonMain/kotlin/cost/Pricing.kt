@@ -20,6 +20,7 @@ import com.xemantic.ai.anthropic.usage.ServiceTier
 import com.xemantic.ai.anthropic.usage.Speed
 import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.ai.money.Money
+import com.xemantic.kotlin.data.api.DataApi
 import com.xemantic.ai.money.Ratio
 
 /**
@@ -62,7 +63,8 @@ class MissingRatesException(
  * These are attributes of a single request, therefore the cost
  * has to be calculated per response.
  */
-data class AnthropicPricing(
+@DataApi
+class AnthropicPricing(
     /**
      * The standard rates of the model.
      */
@@ -87,7 +89,8 @@ data class AnthropicPricing(
      *
      * @see Usage.promptTokens
      */
-    data class LongContextRates(
+    @DataApi
+    class LongContextRates(
         val aboveTokens: Int,
         val rates: Rates
     )

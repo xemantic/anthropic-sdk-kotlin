@@ -107,7 +107,7 @@ suspend fun Flow<Event>.toMessageResponse(): MessageResponse {
             }
             is MessageDelta -> {
                 val startUsage = response!!.usage
-                response = response!!.copy(
+                response = response!!.copy {
                     // Each field in message_delta.usage is the cumulative total
                     // for the response, so we replace (not add). Optional fields
                     // are only sent when they differ from message_start, hence
@@ -125,16 +125,21 @@ suspend fun Flow<Event>.toMessageResponse(): MessageResponse {
                         serviceTier = startUsage.serviceTier
                         speed = startUsage.speed
                         inferenceGeo = startUsage.inferenceGeo
-                    },
-                    stopReason = event.delta.stopReason,
-                    stopSequence = event.delta.stopSequence,
+                        // cumulative like the declared properties, so the delta wins
+                        additionalProperties = (
+                            startUsage.additionalProperties.orEmpty() +
+                                event.usage.additionalProperties.orEmpty()
+                        ).ifEmpty { null }
+                    }
+                    stopReason = event.delta.stopReason
+                    stopSequence = event.delta.stopSequence
                     stopDetails = event.delta.stopDetails
-                )
+                }
             }
             is MessageStop -> {
-                response = response!!.copy(
+                response = response!!.copy {
                     content = builders.map { it.toContent() }
-                )
+                }
                 messageStopped = true
             }
             is Ping -> { /* nothing to do */ }

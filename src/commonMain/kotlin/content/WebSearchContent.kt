@@ -59,13 +59,15 @@ class WebSearchToolResult(
     @Serializable(with = WebSearchContentSerializer::class)
     sealed interface WebSearchContent
 
-    data class Results(
+    @DataApi
+    class Results(
         val results: List<WebSearchResult>
     ) : WebSearchContent
 
     @Serializable
     @SerialName("web_search_tool_result_error")
-    data class Error(
+    @DataApi
+    class Error(
         @SerialName("error_code")
         val errorCode: Code
     ) : WebSearchContent {
@@ -95,11 +97,14 @@ class WebSearchToolResult(
     // without it @DataApi would generate the data-class-like toString
     override fun toString(): String = super.toString()
 
+    companion object
+
 }
 
 @Serializable
 @SerialName("web_search_result")
-data class WebSearchResult(
+@DataApi
+class WebSearchResult(
     val title: String,
     val url: String,
     @SerialName("encrypted_content")

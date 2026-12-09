@@ -23,6 +23,7 @@ import com.xemantic.ai.anthropic.location.Approximate
 import com.xemantic.ai.anthropic.location.UserLocation
 import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.message.StopReason
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.ai.anthropic.tool.Tool
 import com.xemantic.ai.anthropic.tool.WebSearch

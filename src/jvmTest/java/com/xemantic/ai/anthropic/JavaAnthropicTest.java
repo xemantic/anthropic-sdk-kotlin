@@ -16,7 +16,6 @@
 
 package com.xemantic.ai.anthropic;
 
-import com.xemantic.ai.anthropic.message.Role;
 import org.junit.Test;
 
 import java.util.List;
@@ -30,12 +29,11 @@ public class JavaAnthropicTest {
     public void shouldSendMessage() {
         var anthropic = JavaAnthropic.create();
         var response = anthropic.messages.createBlocking(builder -> {
-            builder.messages(
+            builder.setMessages(List.of(
                     message($ -> {
-                        $.setRole(Role.USER);
                         $.setContent(List.of(text("Hi Claude")));
                     })
-            );
+            ));
         });
         System.out.println(response);
     }

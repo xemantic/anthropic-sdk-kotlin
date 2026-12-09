@@ -21,7 +21,9 @@ import com.xemantic.ai.anthropic.content.*
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.message.StopReason
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.testAnthropic
+import com.xemantic.ai.anthropic.tool.Citations
 import com.xemantic.ai.anthropic.tool.Tool
 import com.xemantic.ai.anthropic.tool.WebFetch
 import com.xemantic.kotlin.test.be
@@ -120,7 +122,7 @@ class WebFetchTest {
                 maxUses = 10
                 allowedDomains = listOf("anthropic.com", "wikipedia.org")
                 blockedDomains = listOf("spam.com")
-                citations = WebFetch.Citations(enabled = true)
+                citations = WebFetch.Citations { enabled = true }
                 maxContentTokens = 100000
             }
         ) sameAsJson """
@@ -196,7 +198,7 @@ class WebFetchTest {
     fun `should return JSON for WebFetch tool toString`() {
         WebFetch {
             maxUses = 10
-            citations = WebFetch.Citations(enabled = true)
+            citations = WebFetch.Citations { enabled = true }
         }.toString() sameAsJson """
             {
               "name": "web_fetch",
@@ -212,7 +214,7 @@ class WebFetchTest {
     @Test
     fun `should serialize Citations`() {
         anthropicJson.encodeToString(
-            WebFetch.Citations(enabled = false)
+            WebFetch.Citations { enabled = false }
         ) sameAsJson """
             {
               "enabled": false
