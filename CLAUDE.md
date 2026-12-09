@@ -40,6 +40,8 @@ Both developers and AI agents are expected to add entries as they encounter surp
 - `./gradlew build -PjvmOnlyBuild=true` skips non-JVM targets for faster local iteration — useful when you don't need to verify multiplatform output.
 - Switching `-PjvmOnlyBuild` between `true` and `false` leaves stale KSP output behind, which fails the next build with "'@DataApi' generates a '…Builder' class, but … already declares one" — run `./gradlew clean` after switching.
 
+- `xemantic-ai-money` 0.2 still depends on the retired `xemantic-ai-tool-schema` (0.1.1), so the `com.xemantic.ai.tool.schema` package stays on the classpath and IDE auto-import offers its annotations — tool classes must use the ones of `com.xemantic.json.schema.annotation`, the old ones are ignored by the generator.
+
 ### Adding new models
 
 - Verify pricing at anthropic.com/pricing before adding a `Model` enum entry — pricing isn't derivable from code and is the most common source of incorrect entries.

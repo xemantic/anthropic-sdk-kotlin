@@ -27,7 +27,7 @@ import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.env
 import com.xemantic.ai.anthropic.thinking.ThinkingConfig
 import com.xemantic.ai.anthropic.tool.Toolbox
-import com.xemantic.ai.tool.schema.meta.Description
+import com.xemantic.json.schema.annotation.Description
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.isBrowserPlatform

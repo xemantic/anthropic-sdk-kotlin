@@ -23,7 +23,7 @@ import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.output.Effort
 import com.xemantic.ai.anthropic.output.OutputConfig
 import com.xemantic.ai.anthropic.tool.*
-import com.xemantic.ai.tool.schema.meta.Description
+import com.xemantic.json.schema.annotation.Description
 import com.xemantic.kotlin.test.sameAsJson
 import kotlinx.serialization.SerialName
 import kotlin.test.Test

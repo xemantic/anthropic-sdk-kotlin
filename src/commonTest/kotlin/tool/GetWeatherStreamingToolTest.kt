@@ -22,7 +22,7 @@ import com.xemantic.ai.anthropic.content.ToolUse
 import com.xemantic.ai.anthropic.event.Event
 import com.xemantic.ai.anthropic.message.*
 import com.xemantic.ai.anthropic.test.testAnthropic
-import com.xemantic.ai.tool.schema.meta.Description
+import com.xemantic.json.schema.annotation.Description
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.should

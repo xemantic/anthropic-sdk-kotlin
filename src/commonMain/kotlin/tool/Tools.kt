@@ -24,9 +24,11 @@ import com.xemantic.ai.anthropic.content.ToolUse
 import com.xemantic.ai.anthropic.json.ToolSerializer
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.json.toPrettyJson
-import com.xemantic.ai.tool.schema.JsonSchema
-import com.xemantic.ai.tool.schema.ObjectSchema
-import com.xemantic.ai.tool.schema.generator.jsonSchemaOf
+import com.xemantic.json.schema.JsonSchema
+import com.xemantic.json.schema.generator.JsonSchemaGenerator
+import com.xemantic.json.schema.llm.ToolDefinition
+import com.xemantic.json.schema.llm.toolDefinitionOf
+import com.xemantic.json.schema.llm.toolNameOf
 import com.xemantic.kotlin.data.api.DataApi
 import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
 import kotlinx.serialization.*
@@ -51,6 +53,9 @@ abstract class Tool {
 /**
  * A tool defined by the client.
  *
+ * @property strict whether the API guarantees the input of the tool to be valid
+ *   against the [inputSchema], which has to be one the strict tool use accepts,
+ *   see [com.xemantic.json.schema.llm.ToolSchemaProfile.CLAUDE_STRICT].
  * @property eagerInputStreaming whether the input of the tool is streamed
  *   as it is generated, without being buffered and validated by the API.
  * @property deferLoading whether the definition of the tool is left out of
@@ -67,6 +72,7 @@ class DefaultTool(
     override val inputSchema: JsonSchema? = null,
     @SerialName("cache_control")
     override val cacheControl: CacheControl? = null,
+    val strict: Boolean? = null,
     @SerialName("eager_input_streaming")
     val eagerInputStreaming: Boolean? = null,
     @SerialName("defer_loading")
@@ -141,29 +147,66 @@ abstract class BuiltInTool<Input> : Tool() {
 
 }
 
-inline fun <reified T> toolName(): String =
-    serializer<T>().descriptor.serialName.normalizedToolName
+/**
+ * Generates the input schemas of the tools according to the [anthropicJson],
+ * which decodes the input of a tool by default: a nullable property
+ * is described as an optional one, instead of one admitting `null`.
+ */
+val toolSchemaGenerator: JsonSchemaGenerator = JsonSchemaGenerator(anthropicJson)
 
+/**
+ * Creates a tool whose input is the class [T].
+ *
+ * The name of the tool is the serial name of the class,
+ * and its description is the `@Description` of the class,
+ * see [toolDefinitionOf].
+ *
+ * @param name the name of the tool, replacing the one of the class.
+ * @param description the description of the tool, replacing the one of the class.
+ * @param generator the generator of the input schema, to be created from
+ *   the `Json` decoding the input of the tool, if it is not the [anthropicJson].
+ * @param builder the optional configuration of the remaining properties.
+ * @throws IllegalArgumentException if the class is not a single class of its own,
+ *   or if the name taken from the class has more than 64 characters.
+ */
+@Suppress("FunctionName")
 inline fun <reified T> Tool(
-    name: String? = toolName<T>(),
+    name: String? = null,
     description: String? = null,
+    generator: JsonSchemaGenerator = toolSchemaGenerator,
     crossinline builder: DefaultToolBuilder.() -> Unit = {},
-): Tool {
+): DefaultTool = Tool(
+    definition = generator.toolDefinitionOf<T>(name, description)
+) {
+    builder()
+}
 
-    val schema = jsonSchemaOf<T>()
-    require(schema is ObjectSchema) {
-        "Tool input class must be an object"
+/**
+ * Creates a tool from its [definition].
+ *
+ * A strict tool is defined by adapting the definition to what the strict tool use accepts:
+ *
+ * ```
+ * val tool = Tool(
+ *     toolSchemaGenerator.toolDefinitionOf<GetWeather>().adaptedTo(ToolSchemaProfile.CLAUDE_STRICT)
+ * )
+ * ```
+ *
+ * @param definition the name, the description, the input schema and the `strict` flag of the tool.
+ * @param builder the optional configuration of the remaining properties.
+ */
+@Suppress("FunctionName")
+fun Tool(
+    definition: ToolDefinition,
+    builder: DefaultToolBuilder.() -> Unit = {}
+): DefaultTool = DefaultTool {
+    name = definition.name
+    description = definition.description
+    inputSchema = definition.inputSchema
+    if (definition.strict) {
+        strict = true
     }
-
-    return DefaultTool {
-        this.name = name
-        this.description = schema.description ?: description
-        inputSchema = schema.copy {
-            this.description = null
-        }
-        builder()
-    }
-
+    builder()
 }
 
 @Serializable
@@ -231,7 +274,7 @@ sealed class ToolChoice {
          */
         inline fun <reified T> Tool(
             noinline block: ToolChoiceToolBuilder.() -> Unit = {}
-        ): Tool = Tool(toolName<T>(), block)
+        ): Tool = Tool(toolNameOf<T>(), block)
 
     }
 
@@ -261,13 +304,6 @@ object ToolChoiceToolSerializer : AdditionalPropertiesSerializer<ToolChoice.Tool
     ToolChoice.Tool.generatedSerializer()
 )
 
-@PublishedApi
-internal val String.normalizedToolName: String
-    get() = trimEnd { it == '$' }
-        .replace('.', '_')
-        .replace('$', '_')
-        .take(64)
-
 class Toolbox private constructor(
     val tools: List<Tool>,
     private val handlerMap: Map<String, Handler>,
@@ -285,17 +321,32 @@ class Toolbox private constructor(
 
         var exceptionHandler: (Exception) -> Unit = {}
 
+        /**
+         * The format decoding the input of the tools.
+         * The input schemas of the tools added afterward are generated according to it.
+         */
         var json: Json = anthropicJson
+            set(value) {
+                field = value
+                generator = if (value === anthropicJson) {
+                    toolSchemaGenerator
+                } else {
+                    JsonSchemaGenerator(value)
+                }
+            }
+
+        @PublishedApi
+        internal var generator: JsonSchemaGenerator = toolSchemaGenerator
 
         inline fun <reified T> tool(
             crossinline builder: DefaultToolBuilder.() -> Unit = {}, // TODO test builder
-            name: String = toolName<T>(),
+            name: String = generator.toolNameOf<T>(),
             noinline block: suspend T.() -> Any = { "ok" }
         ) {
 
-            val strategy = serializer<T>()
+            val strategy = json.serializersModule.serializer<T>()
 
-            val tool = Tool<T>(name = name, builder = builder)
+            val tool = Tool<T>(name = name, generator = generator, builder = builder)
 
             @Suppress("UNCHECKED_CAST")
             toolMap[name] = ToolEntry(

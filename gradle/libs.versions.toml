@@ -12,7 +12,7 @@ asm = "9.9.1"
 xemanticKotlinCore = "0.9.0"
 xemanticKotlinDataApi = "0.5.1"
 xemanticKotlinTest = "1.18.0"
-xemanticAiToolSchema = "1.2.0"
+xemanticJsonSchema = "0.3.0"
 xemanticAiMoney = "0.2"
 xemanticAiFileMagic = "0.4.0"
 ## logging
@@ -35,7 +35,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 xemantic-kotlin-core = { module = "com.xemantic.kotlin:xemantic-kotlin-core", version.ref = "xemanticKotlinCore" }
 xemantic-kotlin-data-api-json = { module = "com.xemantic.kotlin:xemantic-kotlin-data-api-json", version.ref = "xemanticKotlinDataApi" }
 xemantic-kotlin-test = { module = "com.xemantic.kotlin:xemantic-kotlin-test", version.ref = "xemanticKotlinTest" }
-xemantic-ai-tool-schema = { module = "com.xemantic.ai:xemantic-ai-tool-schema", version.ref = "xemanticAiToolSchema" }
+xemantic-json-schema-llm = { module = "com.xemantic.json:xemantic-json-schema-llm", version.ref = "xemanticJsonSchema" }
 xemantic-ai-money = { module = "com.xemantic.ai:xemantic-ai-money", version.ref = "xemanticAiMoney" }
 xemantic-ai-file-magic = { module = "com.xemantic.ai:xemantic-ai-file-magic", version.ref = "xemanticAiFileMagic" }
 # logging
