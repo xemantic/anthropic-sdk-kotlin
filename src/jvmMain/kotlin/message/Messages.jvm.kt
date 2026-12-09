@@ -24,10 +24,10 @@ class Messages private constructor() {
 
         @JvmStatic
         fun message(
-            builder: Consumer<Message.Builder>
-        ): Message = Message.Builder().also {
-            builder.accept(it)
-        }.build()
+            builder: Consumer<MessageUserBuilder>
+        ): Message.User = Message.User {
+            builder.accept(this)
+        }
 
     }
 

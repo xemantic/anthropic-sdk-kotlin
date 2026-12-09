@@ -17,11 +17,12 @@
 package com.xemantic.ai.anthropic.output
 
 import com.xemantic.ai.anthropic.json.toPrettyJson
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Controls how much effort Claude spends generating a response.
@@ -71,32 +72,26 @@ enum class Effort {
  *
  * @property effort The [Effort] level Claude should apply, or `null` to use
  *   the API default (equivalent to [Effort.HIGH]).
+ * @property additionalProperties the JSON properties not declared by this class,
+ *   e.g. `task_budget`.
  */
-@Serializable
-data class OutputConfig(
-    val effort: Effort? = null
+@Serializable(with = OutputConfigSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class OutputConfig(
+    val effort: Effort? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
 ) {
 
-    class Builder {
-        var effort: Effort? = null
-
-        fun build(): OutputConfig = OutputConfig(
-            effort = effort
-        )
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: Builder.() -> Unit): OutputConfig {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Builder().apply(block).build()
-        }
-
-    }
-
+    // without it @DataApi would generate the data-class-like toString
     override fun toString(): String = toPrettyJson()
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [OutputConfig]
+ * in its [OutputConfig.additionalProperties].
+ */
+object OutputConfigSerializer : AdditionalPropertiesSerializer<OutputConfig>(
+    OutputConfig.generatedSerializer()
+)

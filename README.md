@@ -87,10 +87,25 @@ fun main() {
     val anthropic = Anthropic()
     val response = runBlocking {
         anthropic.messages.create {
+            model(Model.CLAUDE_SONNET_5_5)
             +"Hello, Claude"
         }
     }
     println(response)
+}
+```
+
+> [!NOTE]
+> The `+` operators of the DSL are top-level functions, which need an import of their own outside the SDK packages:
+> `import com.xemantic.ai.anthropic.content.unaryPlus`. This single import covers every builder.
+> The functions of the request builder, like `model(Model.CLAUDE_SONNET_5_5)` or `user("Hello, Claude")`, are extensions
+> imported from `com.xemantic.ai.anthropic.message`.
+
+There is no model used implicitly. Either every request specifies the model, or it is set once for the client:
+
+```kotlin
+val anthropic = Anthropic {
+    defaultModel(Model.CLAUDE_SONNET_5_5)
 }
 ```
 
@@ -102,6 +117,7 @@ Streaming is also possible:
 fun main() = runBlocking {
     val client = Anthropic()
     client.messages.stream {
+        model(Model.CLAUDE_SONNET_5_5)
         +"Write me a poem."
     }
         .filter { it.delta is Event.ContentBlockDelta.Delta.TextDelta }
@@ -116,6 +132,7 @@ The `toMessageResponse` function will return the complete `MessageResponse` from
 fun main() = runBlocking {
     val client = Anthropic()
     val response = client.messages.stream {
+        model(Model.CLAUDE_SONNET_5_5)
         +"Write me a poem."
     }
         .onEach { println("Event: $it") }
@@ -170,6 +187,7 @@ fun main() = runBlocking {
         }
     }
     val anthropic = Anthropic {
+        defaultModel(Model.CLAUDE_SONNET_5_5)
         defaultTools = toolbox.tools
     }
 

@@ -16,12 +16,13 @@
 
 package com.xemantic.ai.anthropic.thinking
 
+import com.xemantic.ai.anthropic.message.model
 import com.xemantic.ai.anthropic.Model
 import com.xemantic.ai.anthropic.content.RedactedThinkingBlock
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.content.ThinkingBlock
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.event.Event
-import com.xemantic.ai.anthropic.event.Event.ContentBlockStart
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.message.toMessageResponse
 import com.xemantic.ai.anthropic.test.testAnthropic
@@ -138,7 +139,7 @@ class ThinkingStreamingTest {
         val response = client.messages.stream {
             thinking = ThinkingConfig.Enabled {
                 budgetTokens = 1024
-                display = ThinkingConfig.Display.OMITTED
+                display = ThinkingConfig.Display.Omitted
             }
             +"Calculate 7 * 8"
         }.toMessageResponse()

@@ -16,9 +16,11 @@
 
 package com.xemantic.ai.anthropic.tool
 
+import com.xemantic.ai.anthropic.message.system
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.content.ToolUse
 import com.xemantic.ai.anthropic.message.Message
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.message.plusAssign
 import com.xemantic.ai.anthropic.test.testAnthropic

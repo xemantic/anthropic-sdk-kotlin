@@ -159,12 +159,11 @@ class ToolResultTest {
     @Test
     fun `should create ToolResult nested in a Message`() {
         // given
-        // the + operators cannot be used here: inside a Message block they would
-        // resolve to the Message builder, which the DSL marker reports as an error
         val message = Message {
             +ToolResult {
                 toolUseId = "42"
-                content = listOf(Text("foo"), Text("bar"))
+                +"foo"
+                +"bar"
             }
         }
 

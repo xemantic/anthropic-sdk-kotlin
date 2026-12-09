@@ -18,11 +18,12 @@ package com.xemantic.ai.anthropic.usage
 
 import com.xemantic.ai.anthropic.json.StringValueSerializer
 import com.xemantic.ai.anthropic.json.toPrettyJson
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.contracts.ExperimentalContracts
-import kotlin.contracts.InvocationKind
-import kotlin.contracts.contract
+import kotlinx.serialization.json.JsonElement
 
 /**
  * The inference speed mode used for a request.
@@ -98,9 +99,18 @@ internal object ServiceTierSerializer : StringValueSerializer<ServiceTier>(
 
 /**
  * Represents API usage object.
+ *
+ * @property serviceTier the tier the request used.
+ * @property speed the inference speed mode used for the request.
+ * @property inferenceGeo the geographic region where inference was performed:
+ *   `global` or `us`.
+ * @property additionalProperties the JSON properties not declared by this class,
+ *   e.g. `output_tokens_details` or `iterations`.
  */
-@Serializable
-class Usage private constructor(
+@Serializable(with = UsageSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class Usage(
     @SerialName("input_tokens")
     val inputTokens: Int,
     @SerialName("output_tokens")
@@ -113,20 +123,12 @@ class Usage private constructor(
     val cacheCreation: CacheCreation? = null,
     @SerialName("server_tool_use")
     val serverToolUse: ServerToolUsage? = null,
-    /**
-     * The tier the request used.
-     */
     @SerialName("service_tier")
     val serviceTier: ServiceTier? = null,
-    /**
-     * The inference speed mode used for the request.
-     */
     val speed: Speed? = null,
-    /**
-     * The geographic region where inference was performed: `global` or `us`.
-     */
     @SerialName("inference_geo")
-    val inferenceGeo: String? = null
+    val inferenceGeo: String? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
 ) {
 
     /**
@@ -138,184 +140,65 @@ class Usage private constructor(
                 (cacheCreationInputTokens ?: 0) +
                 (cacheReadInputTokens ?: 0)
 
-    class Builder {
-
-        var inputTokens: Int? = null
-        var outputTokens: Int? = null
-        var cacheCreationInputTokens: Int? = null
-        var cacheReadInputTokens: Int? = null
-        var cacheCreation: CacheCreation? = null
-        var serverToolUse: ServerToolUsage? = null
-        var serviceTier: ServiceTier? = null
-        var speed: Speed? = null
-        var inferenceGeo: String? = null
-
-        fun build(): Usage = Usage(
-            requireNotNull(inputTokens) { "inputTokens cannot be null" },
-            requireNotNull(outputTokens) { "outputTokens cannot be null"},
-            cacheCreationInputTokens,
-            cacheReadInputTokens,
-            cacheCreation,
-            serverToolUse,
-            serviceTier,
-            speed,
-            inferenceGeo
-        )
-
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: Builder.() -> Unit): Usage {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Builder().apply(block).build()
-        }
-
-    }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is Usage) return false
-
-        if (inputTokens != other.inputTokens) return false
-        if (outputTokens != other.outputTokens) return false
-        if (cacheCreationInputTokens != other.cacheCreationInputTokens) return false
-        if (cacheReadInputTokens != other.cacheReadInputTokens) return false
-        if (cacheCreation != other.cacheCreation) return false
-        if (serverToolUse != other.serverToolUse) return false
-        if (serviceTier != other.serviceTier) return false
-        if (speed != other.speed) return false
-        if (inferenceGeo != other.inferenceGeo) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = inputTokens
-        result = 31 * result + outputTokens
-        result = 31 * result + (cacheCreationInputTokens ?: 0)
-        result = 31 * result + (cacheReadInputTokens ?: 0)
-        result = 31 * result + cacheCreation.hashCode()
-        result = 31 * result + serverToolUse.hashCode()
-        result = 31 * result + serviceTier.hashCode()
-        result = 31 * result + speed.hashCode()
-        result = 31 * result + inferenceGeo.hashCode()
-        return result
-    }
-
+    // without it @DataApi would generate the data-class-like toString
     override fun toString(): String = toPrettyJson()
 
 }
 
 /**
- * Detailed cache creation token counts broken down by cache duration.
+ * Keeps the JSON properties not declared by the [Usage]
+ * in its [Usage.additionalProperties].
  */
-@Serializable
-class CacheCreation private constructor(
+object UsageSerializer : AdditionalPropertiesSerializer<Usage>(
+    Usage.generatedSerializer()
+)
+
+/**
+ * Detailed cache creation token counts broken down by cache duration.
+ *
+ * @property additionalProperties the JSON properties not declared by this class.
+ */
+@Serializable(with = CacheCreationSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class CacheCreation(
     @SerialName("ephemeral_5m_input_tokens")
     val ephemeral5mInputTokens: Int? = null,
     @SerialName("ephemeral_1h_input_tokens")
-    val ephemeral1hInputTokens: Int? = null
-) {
+    val ephemeral1hInputTokens: Int? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
+)
 
-    class Builder {
-
-        var ephemeral5mInputTokens: Int? = null
-        var ephemeral1hInputTokens: Int? = null
-
-        fun build(): CacheCreation = CacheCreation(
-            requireNotNull(ephemeral5mInputTokens) { "ephemeral5mInputTokens cannot be null" },
-            requireNotNull(ephemeral1hInputTokens) { "ephemeral1hInputTokens cannot be null"}
-        )
-
-    }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is CacheCreation) return false
-
-        if (ephemeral5mInputTokens != other.ephemeral5mInputTokens) return false
-        if (ephemeral1hInputTokens != other.ephemeral1hInputTokens) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = ephemeral5mInputTokens ?: 0
-        result = 31 * result + (ephemeral1hInputTokens ?: 0)
-        return result
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: Builder.() -> Unit): CacheCreation {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Builder().apply(block).build()
-        }
-
-    }
-
-}
+/**
+ * Keeps the JSON properties not declared by the [CacheCreation]
+ * in its [CacheCreation.additionalProperties].
+ */
+object CacheCreationSerializer : AdditionalPropertiesSerializer<CacheCreation>(
+    CacheCreation.generatedSerializer()
+)
 
 /**
  * Server-side tool usage tracking.
+ *
+ * @property additionalProperties the JSON properties not declared by this class.
  */
-@Serializable
-class ServerToolUsage private constructor(
+@Serializable(with = ServerToolUsageSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class ServerToolUsage(
     @SerialName("web_search_requests")
     val webSearchRequests: Int? = null,
     @SerialName("web_fetch_requests")
     val webFetchRequests: Int? = null,
     @SerialName("code_execution_requests")
-    val codeExecutionRequests: Int? = null
-) {
+    val codeExecutionRequests: Int? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
+)
 
-    class Builder {
-
-        var webSearchRequests: Int? = null
-        var webFetchRequests: Int? = null
-        var codeExecutionRequests: Int? = null
-
-        fun build(): ServerToolUsage = ServerToolUsage(
-            webSearchRequests = webSearchRequests,
-            webFetchRequests = webFetchRequests,
-            codeExecutionRequests = codeExecutionRequests
-        )
-
-    }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is ServerToolUsage) return false
-        if (webSearchRequests != other.webSearchRequests) return false
-        if (webFetchRequests != other.webFetchRequests) return false
-        if (codeExecutionRequests != other.codeExecutionRequests) return false
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = webSearchRequests ?: 0
-        result = 31 * result + (webFetchRequests ?: 0)
-        result = 31 * result + (codeExecutionRequests ?: 0)
-        return result
-    }
-
-    companion object {
-
-        @OptIn(ExperimentalContracts::class)
-        operator fun invoke(block: Builder.() -> Unit = {}): ServerToolUsage {
-            contract {
-                callsInPlace(block, InvocationKind.EXACTLY_ONCE)
-            }
-            return Builder().apply(block).build()
-        }
-
-    }
-
-}
+/**
+ * Keeps the JSON properties not declared by the [ServerToolUsage]
+ * in its [ServerToolUsage.additionalProperties].
+ */
+object ServerToolUsageSerializer : AdditionalPropertiesSerializer<ServerToolUsage>(
+    ServerToolUsage.generatedSerializer()
+)

@@ -16,14 +16,17 @@
 
 package com.xemantic.ai.anthropic
 
+import com.xemantic.ai.anthropic.message.model
+import com.xemantic.ai.anthropic.message.system
 import com.xemantic.ai.anthropic.content.Text
 import com.xemantic.ai.anthropic.cost.AnthropicPricing
 import com.xemantic.ai.anthropic.cost.Rates
 import com.xemantic.ai.anthropic.error.AnthropicApiException
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.message.MessageRequest
-import com.xemantic.ai.anthropic.message.Role
+import com.xemantic.ai.anthropic.message.MessageRequestBuilder
 import com.xemantic.ai.anthropic.message.StopReason
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.ai.money.Money
 import com.xemantic.ai.money.ZERO
@@ -59,7 +62,7 @@ class AnthropicTest {
 
         // then
         response should {
-            have(role == Role.ASSISTANT)
+            have(role == "assistant")
             have("claude" in model)
             have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
@@ -76,26 +79,22 @@ class AnthropicTest {
     }
 
     @Test
-    fun `should receive an introduction from the default model`() = runTest {
+    fun `should require the model when neither the request nor the config specifies it`() = runTest {
         // given
-        // not testAnthropic(), as the model which is default for the SDK users is under test
         val anthropic = Anthropic {
-            directBrowserAccess = isBrowserPlatform
+            apiKey = "test-api-key"
+            httpClient = HttpClient(MockEngine { respondMessage() })
         }
 
         // when
-        val response = anthropic.messages.create {
-            +"Hello World! What's your name?"
-            maxTokens = 2048
+        val exception = assertFailsWith<IllegalArgumentException> {
+            anthropic.messages.create {
+                +"Hi"
+            }
         }
 
         // then
-        response should {
-            have(role == Role.ASSISTANT)
-            have(Model.DEFAULT.id in model)
-            have(stopReason == StopReason.EndTurn)
-            have(content.filterIsInstance<Text>().any { "Claude" in it.text })
-        }
+        assert("model" in exception.message!!)
     }
 
     @Test
@@ -116,7 +115,7 @@ class AnthropicTest {
 
         // then
         response should {
-            have(role == Role.ASSISTANT)
+            have(role == "assistant")
             have("claude" in model)
             have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
@@ -150,7 +149,7 @@ class AnthropicTest {
 
         // then
         response should {
-            have(role == Role.ASSISTANT)
+            have(role == "assistant")
             have("claude" in model)
             have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
@@ -181,7 +180,7 @@ class AnthropicTest {
 
         // then
         response should {
-            have(role == Role.ASSISTANT)
+            have(role == "assistant")
             have(model == haiku.id)
             have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
@@ -251,19 +250,19 @@ class AnthropicTest {
     fun `should use external model definition`() = runTest {
         // given
         val anthropic = testAnthropic()
-        val otherModel = Model(
-            id = "claude-haiku-4-5-20251001",
-            contextWindow = 200000,
-            maxOutput = 64000,
-            messageBatchesApi = true,
-            pricing = AnthropicPricing(
+        val otherModel = Model {
+            id = "claude-haiku-4-5-20251001"
+            contextWindow = 200000
+            maxOutput = 64000
+            messageBatchesApi = true
+            pricing = AnthropicPricing {
                 standardRates = Rates {
                     inputTokens = "1".dollarsPerMillion
                     outputTokens = "5".dollarsPerMillion
                 }
-            ),
+            }
             cacheMinTokens = 4096
-        )
+        }
 
         // when
         val response = anthropic.messages.create {
@@ -273,7 +272,7 @@ class AnthropicTest {
 
         // then
         response should {
-            have(role == Role.ASSISTANT)
+            have(role == "assistant")
             have(model == "claude-haiku-4-5-20251001")
             have(stopReason == StopReason.EndTurn)
             have(content.size == 1)
@@ -314,6 +313,7 @@ class AnthropicTest {
         var requestCount = 0
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine {
                 requestCount++
                 respondMessage()
@@ -326,7 +326,7 @@ class AnthropicTest {
         // then
         assert(requestCount == 1)
         response should {
-            have(role == Role.ASSISTANT)
+            have(role == "assistant")
             have(content.size == 1)
             content[0] should {
                 be<Text>()
@@ -341,6 +341,7 @@ class AnthropicTest {
         val capturedHeaders = mutableMapOf<String, List<String>>()
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine { request ->
                 request.headers.entries().forEach { [key, values] ->
                     capturedHeaders[key] = values
@@ -370,6 +371,7 @@ class AnthropicTest {
         val capturedHeaders = mutableMapOf<String, List<String>>()
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine { request ->
                 request.headers.entries().forEach { [key, values] ->
                     capturedHeaders[key] = values
@@ -399,6 +401,7 @@ class AnthropicTest {
         val capturedHeaders = mutableMapOf<String, List<String>>()
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             useAuthorizationBearerHeader = false
             httpClient = HttpClient(MockEngine { request ->
                 request.headers.entries().forEach { [key, values] ->
@@ -429,6 +432,7 @@ class AnthropicTest {
         val capturedHeaders = mutableMapOf<String, List<String>>()
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine { request ->
                 request.headers.entries().forEach { [key, values] ->
                     capturedHeaders[key] = values
@@ -461,6 +465,7 @@ class AnthropicTest {
         var requestCount = 0
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine {
                 requestCount++
                 respondOverloaded()
@@ -484,7 +489,7 @@ class AnthropicTest {
 
     private suspend fun captureMaxTokens(
         config: Anthropic.Config.() -> Unit = {},
-        request: MessageRequest.Builder.() -> Unit = {}
+        request: MessageRequestBuilder.() -> Unit = {}
     ): Int? {
         var maxTokens: Int? = null
         val anthropic = Anthropic {
@@ -506,13 +511,16 @@ class AnthropicTest {
     @Test
     fun `should send max output of the default model as max_tokens`() = runTest {
         // given
-        // the default config and a request which does not specify the model
+        // a request which does not specify the model
+        val haiku = Model.CLAUDE_HAIKU_4_5_20251001
 
         // when
-        val maxTokens = captureMaxTokens()
+        val maxTokens = captureMaxTokens(
+            config = { defaultModel(haiku) }
+        )
 
         // then
-        assert(maxTokens == Model.DEFAULT.maxOutput)
+        assert(maxTokens == haiku.maxOutput)
     }
 
     @Test
@@ -527,7 +535,6 @@ class AnthropicTest {
 
         // then
         assert(maxTokens == haiku.maxOutput)
-        assert(maxTokens < Model.DEFAULT.maxOutput)
     }
 
     @Test
@@ -560,7 +567,7 @@ class AnthropicTest {
     }
 
     @Test
-    fun `should send explicit default maxTokens when the request changes the model with a Model`() = runTest {
+    fun `should send max output of the Model specified in the request instead of default maxTokens`() = runTest {
         // given
         val haiku = Model.CLAUDE_HAIKU_4_5_20251001
 
@@ -571,13 +578,13 @@ class AnthropicTest {
         )
 
         // then
-        assert(maxTokens == 1000)
+        assert(maxTokens == haiku.maxOutput)
     }
 
     @Test
     fun `should send max output of the Model specified in the request`() = runTest {
         // given
-        val customModel = Model.CLAUDE_HAIKU_4_5_20251001.copy(maxOutput = 4242)
+        val customModel = Model.CLAUDE_HAIKU_4_5_20251001.copy { maxOutput = 4242 }
 
         // when
         val maxTokens = captureMaxTokens(
@@ -589,7 +596,7 @@ class AnthropicTest {
     }
 
     @Test
-    fun `should send maxTokens specified by the request before the Model`() = runTest {
+    fun `should overwrite maxTokens specified by the request before the Model`() = runTest {
         // given
         val haiku = Model.CLAUDE_HAIKU_4_5_20251001
 
@@ -598,6 +605,23 @@ class AnthropicTest {
             request = {
                 maxTokens = 42
                 model(haiku)
+            }
+        )
+
+        // then
+        assert(maxTokens == haiku.maxOutput)
+    }
+
+    @Test
+    fun `should send maxTokens specified by the request after the Model`() = runTest {
+        // given
+        val haiku = Model.CLAUDE_HAIKU_4_5_20251001
+
+        // when
+        val maxTokens = captureMaxTokens(
+            request = {
+                model(haiku)
+                maxTokens = 42
             }
         )
 
@@ -639,6 +663,7 @@ class AnthropicTest {
         // given
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine {
                 respond(
                     content = "<html>404 Not Found</html>",
@@ -668,6 +693,7 @@ class AnthropicTest {
         // given
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine {
                 respond(
                     content = "Bad Gateway",
@@ -701,6 +727,7 @@ class AnthropicTest {
         val logs = mutableListOf<String>()
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             logLevel = LogLevel.HEADERS
             httpClient = HttpClient(MockEngine { respondMessage() }) {
                 install(Logging) {
@@ -732,6 +759,7 @@ class AnthropicTest {
         val logs = mutableListOf<String>()
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             // the logLevel is not set
             httpClient = HttpClient(MockEngine { respondMessage() }) {
                 install(Logging) {
@@ -759,6 +787,7 @@ class AnthropicTest {
         // given
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(SseCapableMockEngine {
                 respond(
                     content = /* language=json */ """
@@ -799,6 +828,7 @@ class AnthropicTest {
         // given
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(SseCapableMockEngine { respondOverloaded() }) {
                 install(HttpRequestRetry) {
                     noRetry()
@@ -824,6 +854,7 @@ class AnthropicTest {
         var requestBody: String? = null
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine { request ->
                 requestBody = (request.body as TextContent).text
                 respond(
@@ -867,6 +898,7 @@ class AnthropicTest {
         var requestCount = 0
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine {
                 requestCount++
                 respondOverloaded()
@@ -896,6 +928,7 @@ class AnthropicTest {
         var requestCount = 0
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine {
                 if (++requestCount == 1) respondOverloaded() else respondMessage()
             })
@@ -906,7 +939,7 @@ class AnthropicTest {
 
         // then
         assert(requestCount == 2)
-        assert(response.role == Role.ASSISTANT)
+        assert(response.role == "assistant")
     }
 
     @Test
@@ -949,7 +982,7 @@ class AnthropicTest {
     }
 
     @Test
-    fun `should default maxTokens to max output of the default model`() {
+    fun `should have no default maxTokens when there is no default model`() {
         // given
         val config = Anthropic.Config()
 
@@ -957,7 +990,7 @@ class AnthropicTest {
         val maxTokens = config.defaultMaxTokens
 
         // then
-        assert(maxTokens == Model.DEFAULT.maxOutput)
+        assert(maxTokens == null)
     }
 
     @Test
@@ -986,13 +1019,26 @@ class AnthropicTest {
     }
 
     @Test
-    fun `should retain default maxTokens specified explicitly when a Model is set as default`() {
+    fun `should overwrite default maxTokens when a Model is set as default`() {
         // given
         val config = Anthropic.Config()
 
         // when
         config.defaultMaxTokens = 1000
         config.defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
+
+        // then
+        assert(config.defaultMaxTokens == 64000)
+    }
+
+    @Test
+    fun `should use default maxTokens set after a Model is set as default`() {
+        // given
+        val config = Anthropic.Config()
+
+        // when
+        config.defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
+        config.defaultMaxTokens = 1000
 
         // then
         assert(config.defaultMaxTokens == 1000)
@@ -1045,6 +1091,7 @@ class AnthropicTest {
         var betaHeader: String? = null
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             +Anthropic.Beta.WEB_SEARCH_2025_03_05
             +Anthropic.Beta.WEB_FETCH_2025_09_10
             httpClient = HttpClient(MockEngine { request ->
@@ -1086,6 +1133,7 @@ class AnthropicTest {
         var capturedUrl: String? = null
         val anthropic = Anthropic {
             apiKey = "test-api-key"
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             if (anthropicBaseUrl != null) {
                 baseUrl = anthropicBaseUrl
             }

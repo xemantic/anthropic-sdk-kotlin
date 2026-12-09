@@ -83,7 +83,7 @@ class GetWeatherStreamingToolTest {
 
         // then
         tooResults should {
-            have(role == Role.USER)
+            have(role == "user")
             have(content.size == 1)
             content[0] should {
                 be<ToolResult>()

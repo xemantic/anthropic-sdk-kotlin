@@ -52,10 +52,7 @@ If your `baseUrl` ends with `/v1`, which used to work only because the path was 
 
 ## Default model
 
-`Model.DEFAULT` is now Claude Sonnet 5.5 (`claude-sonnet-5-5`) instead of Claude Sonnet 4.6. Requests relying on the default model are affected in two ways:
-
-- The default `max_tokens` is 128000 instead of 64000.
-- Claude Sonnet 5.5 rejects, with HTTP 400, requests which Claude Sonnet 4.6 accepted: forced tool use (`ToolChoice.Any`, `ToolChoice.Tool`), `ThinkingConfig.Disabled`, and, with the previous API version, non-default `temperature`, `topP` or `topK`.
+`Model.DEFAULT` is removed and no model is used implicitly anymore. A request which does not specify the model fails with an `IllegalArgumentException`, unless the `defaultModel` of the client is set. Accordingly, `defaultModel` and `defaultMaxTokens`, of the `Anthropic.Config` and of the `Anthropic` client, are nullable now.
 
 To keep the previous behavior, set the model and the `max_tokens` explicitly:
 
@@ -70,9 +67,9 @@ val anthropic = Anthropic {
 
 `Model.CLAUDE_SONNET_4_6.maxOutput` is now 128000 instead of 64000, so code which already used this model without specifying `maxTokens` sends `max_tokens: 128000`. Set `defaultMaxTokens = 64000`, as above, to keep the previous value.
 
-A `defaultMaxTokens` set explicitly now always applies to requests which do not specify `maxTokens`. Previously it was replaced by the max output of the model, if the model was specified as a `Model`: by `defaultModel(Model)` called after setting `defaultMaxTokens`, or by `model(Model)` in a request. Accordingly, `model(Model)` in a request no longer overwrites a `maxTokens` set before it.
+`defaultModel(Model)` sets the `defaultMaxTokens` to the max output of the model, and `model(Model)` in a request sets its `maxTokens` likewise, both overwriting the value set before. To use another limit, set `defaultMaxTokens` or `maxTokens` after them.
 
-When `defaultModel` is set to a model id string, `defaultMaxTokens` no longer follows `Model.DEFAULT`: unless set explicitly, it is the max output of the predefined `Model` with this id, or 64000 if the id is not known to the SDK. The same applies to a request which changes the `model` without specifying `maxTokens`.
+When `defaultModel` is set to a model id string, `defaultMaxTokens` is, unless set, the max output of the predefined `Model` with this id, or 64000 if the id is not known to the SDK. The same applies to a request which changes the `model` by its id without specifying `maxTokens`, but only if the client has no `defaultMaxTokens` set: the one set explicitly, or by `defaultModel(Model)`, is sent also with another model.
 
 ## Stop reason
 
@@ -112,7 +109,7 @@ A `ContentNegotiation` plugin installed in the provided `HttpClient` no longer a
 |---|---|
 | `model.cost` | `model.pricing` |
 | `response.usage * model.cost` | `model.costOf(response.usage)` |
-| `Cost { ... }` used as model rates | `Rates { ... }`, or `AnthropicPricing(standardRates = Rates { ... })` |
+| `Cost { ... }` used as model rates | `Rates { ... }`, or `AnthropicPricing { standardRates = Rates { ... } }` |
 | `usage1 + usage2`, `Usage.ZERO` | `usage1.toCounts() + usage2.toCounts()`, `UsageCounts.ZERO` |
 | `CostCollector` | a `CostWithUsage` accumulator, see the [Cost aggregation guide](cost_aggregation.md) |
 | `CostWithUsage.usage: Usage` | `CostWithUsage.usage: UsageCounts` |
@@ -120,3 +117,17 @@ A `ContentNegotiation` plugin installed in the provided `HttpClient` no longer a
 `Usage` cannot be summed anymore, because the price depends on the attributes of a single request (fast mode, prompt length, data residency, batch processing). Price each response first, then sum the `Cost`.
 
 The JSON format of `CostWithUsage` changed together with the type of its `usage`: `CostWithUsage` JSON written by 0.32 cannot be read by 0.33.
+
+## Message request
+
+`MessageRequest` is now a `@DataApi` class, with a generated builder:
+
+| 0.32 | 0.33 |
+|---|---|
+| `MessageRequest.Builder` | `MessageRequestBuilder` |
+| `MessageRequest.Builder().apply { ... }.build()` | `MessageRequest { ... }` |
+| `messages += message`, `tools += tool`, `stopSequences += "x"` | `+message`, `messages(message)`, `tools = listOf(tool)`, `stopSequences("x")` |
+
+The functions of the builder, like `model(Model)`, `system(String)` or `user { ... }`, are now extension functions, so code outside of the `com.xemantic.ai.anthropic.message` package has to import them, e.g. `import com.xemantic.ai.anthropic.message.model`. In Java, use the setters of the builder instead, e.g. `builder.setMessages(List.of(...))`.
+
+The lists of the builder are `null` until assigned, and an empty list of `tools` or `stopSequences` is sent as an empty array, instead of being omitted. A request can be altered with `request.copy { ... }`.

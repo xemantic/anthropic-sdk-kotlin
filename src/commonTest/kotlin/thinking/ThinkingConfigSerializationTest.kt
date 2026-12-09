@@ -57,7 +57,7 @@ class ThinkingConfigSerializationTest {
               "type": "enabled",
               "budget_tokens": 16000
             }
-            """
+            """.trimIndent()
         ) should {
             be<ThinkingConfig.Enabled>()
             have(budgetTokens == 16000)
@@ -71,7 +71,7 @@ class ThinkingConfigSerializationTest {
             {
               "type": "disabled"
             }
-            """
+            """.trimIndent()
         ) should {
             be<ThinkingConfig.Disabled>()
         }
@@ -81,7 +81,7 @@ class ThinkingConfigSerializationTest {
     fun `should serialize ThinkingConfig Enabled with display summarized`() {
         ThinkingConfig.Enabled {
             budgetTokens = 10000
-            display = ThinkingConfig.Display.SUMMARIZED
+            display = ThinkingConfig.Display.Summarized
         }.encodeToString() sameAsJson  """
             {
               "type": "enabled",
@@ -95,7 +95,7 @@ class ThinkingConfigSerializationTest {
     fun `should serialize ThinkingConfig Enabled with display omitted`() {
         ThinkingConfig.Enabled {
             budgetTokens = 10000
-            display = ThinkingConfig.Display.OMITTED
+            display = ThinkingConfig.Display.Omitted
         }.encodeToString() sameAsJson  """
             {
               "type": "enabled",
@@ -114,11 +114,11 @@ class ThinkingConfigSerializationTest {
               "budget_tokens": 16000,
               "display": "omitted"
             }
-            """
+            """.trimIndent()
         ) should {
             be<ThinkingConfig.Enabled>()
             have(budgetTokens == 16000)
-            have(display == ThinkingConfig.Display.OMITTED)
+            have(display == ThinkingConfig.Display.Omitted)
         }
     }
 
@@ -134,7 +134,7 @@ class ThinkingConfigSerializationTest {
     @Test
     fun `should serialize ThinkingConfig Adaptive with display summarized`() {
         ThinkingConfig.Adaptive {
-            display = ThinkingConfig.Display.SUMMARIZED
+            display = ThinkingConfig.Display.Summarized
         }.encodeToString() sameAsJson  """
             {
               "type": "adaptive",
@@ -146,7 +146,7 @@ class ThinkingConfigSerializationTest {
     @Test
     fun `should serialize ThinkingConfig Adaptive with display omitted`() {
         ThinkingConfig.Adaptive {
-            display = ThinkingConfig.Display.OMITTED
+            display = ThinkingConfig.Display.Omitted
         }.encodeToString() sameAsJson  """
             {
               "type": "adaptive",
@@ -163,10 +163,10 @@ class ThinkingConfigSerializationTest {
               "type": "adaptive",
               "display": "omitted"
             }
-            """
+            """.trimIndent()
         ) should {
             be<ThinkingConfig.Adaptive>()
-            have(display == ThinkingConfig.Display.OMITTED)
+            have(display == ThinkingConfig.Display.Omitted)
         }
     }
 
@@ -177,7 +177,7 @@ class ThinkingConfigSerializationTest {
             {
               "type": "adaptive"
             }
-            """
+            """.trimIndent()
         ) should {
             be<ThinkingConfig.Adaptive>()
             have(display == null)

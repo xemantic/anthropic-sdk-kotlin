@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,10 +16,12 @@
 
 package com.xemantic.ai.anthropic.tool.builtin
 
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.test.testAnthropic
+import com.xemantic.ai.anthropic.tool.Input
 import com.xemantic.ai.anthropic.tool.TextEditor
 import com.xemantic.ai.anthropic.tool.Tool
 import com.xemantic.ai.anthropic.tool.Toolbox
@@ -86,7 +88,7 @@ class TextEditorTest {
              "name": "str_replace_based_edit_tool",
              "type": "text_editor_20250728"
            }
-           """
+           """.trimIndent()
         ) should {
             have(name == "str_replace_based_edit_tool")
             be<TextEditor>()

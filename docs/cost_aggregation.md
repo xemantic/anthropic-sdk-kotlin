@@ -25,18 +25,18 @@ If the usage reports fast mode and the model has no fast mode rates, `costOf` th
 
 Rates and amounts are separate types: a `Model` carries `Rates` (price per token, price per web search request), and `Rates * Usage` gives a `Cost` (the amount billed). Only `Cost` can be summed and has a `total`.
 
-For a model that isn't predefined as a constant in `Model.Companion`, construct a `Model(...)` instance directly with its id, context window, and pricing, and use it the same way.
+For a model that isn't predefined as a constant in `Model.Companion`, build a `Model { ... }` instance with its id, context window, and pricing, and use it the same way.
 
 ## Pricing of other providers
 
 How a response is priced is decided by the `Pricing` of the `Model`. The predefined models use `AnthropicPricing`, which implements the rules described above. For a model of another provider, served through an Anthropic-compatible API, `Rates` are a `Pricing` themselves — the same rates applied to every response, without any Anthropic-specific modifiers:
 
 ```kotlin
-val model = Model(
-    id = "other-provider-model",
-    contextWindow = 256000,
-    maxOutput = 32000,
-    messageBatchesApi = false,
+val model = Model {
+    id = "other-provider-model"
+    contextWindow = 256000
+    maxOutput = 32000
+    messageBatchesApi = false
     pricing = Rates {
         inputTokens = "0.60".dollarsPerMillion
         outputTokens = "2.50".dollarsPerMillion
@@ -45,7 +45,7 @@ val model = Model(
         cacheReadInputTokens = "0.15".dollarsPerMillion
         webSearchRequests = Money.ZERO
     }
-)
+}
 ```
 
 > [!IMPORTANT]

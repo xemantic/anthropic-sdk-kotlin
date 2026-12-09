@@ -20,8 +20,11 @@ import com.xemantic.ai.anthropic.message.MessageResponse
 import com.xemantic.ai.anthropic.message.StopDetails
 import com.xemantic.ai.anthropic.message.StopReason
 import com.xemantic.ai.anthropic.usage.ServerToolUsage
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 // reference https://docs.spring.io/spring-ai/reference/_images/anthropic-claude3-events-model.jpg
@@ -57,8 +60,12 @@ sealed interface Event {
          * All fields are **cumulative** for the response (replace, not add);
          * everything but `output_tokens` is optional and only included by the
          * API when relevant.
+         *
+         * @property additionalProperties the JSON properties not declared by
+         *   this class, e.g. `output_tokens_details` or `iterations`.
          */
-        @Serializable
+        @Serializable(with = MessageDeltaUsageSerializer::class)
+        @KeepGeneratedSerializer
         data class Usage(
             @SerialName("input_tokens")
             val inputTokens: Int? = null,
@@ -69,7 +76,8 @@ sealed interface Event {
             @SerialName("cache_read_input_tokens")
             val cacheReadInputTokens: Int? = null,
             @SerialName("server_tool_use")
-            val serverToolUse: ServerToolUsage? = null
+            val serverToolUse: ServerToolUsage? = null,
+            val additionalProperties: Map<String, JsonElement?>? = null
         )
 
     }
@@ -180,3 +188,11 @@ sealed interface Event {
     ) : Event
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [Event.MessageDelta.Usage]
+ * in its [Event.MessageDelta.Usage.additionalProperties].
+ */
+object MessageDeltaUsageSerializer : AdditionalPropertiesSerializer<Event.MessageDelta.Usage>(
+    Event.MessageDelta.Usage.generatedSerializer()
+)

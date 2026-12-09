@@ -18,6 +18,7 @@ package com.xemantic.ai.anthropic.message
 
 import com.xemantic.ai.anthropic.Model
 import com.xemantic.ai.anthropic.content.Text
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.output.Effort
 import com.xemantic.ai.anthropic.output.OutputConfig
@@ -36,6 +37,7 @@ class MessageRequestTest {
     fun `should create simple MessageRequest with implicit message`() {
         // given
         val request = MessageRequest {
+            model(Model.CLAUDE_SONNET_5_5)
             +"Hey Claude!?"
         }
 
@@ -61,13 +63,13 @@ class MessageRequestTest {
             }
         """.trimIndent()
         // Note: max_tokens value will default to the max for a given model
-        // claude-3-7-sonnet-latest ist the default model
     }
 
     @Test
     fun `should create simple MessageRequest with Message and Content DSL`() {
         // given
         val request = MessageRequest {
+            model(Model.CLAUDE_SONNET_5_5)
             +Message {
                 +"Hey Claude!?"
             }
@@ -95,16 +97,18 @@ class MessageRequestTest {
             }
         """.trimIndent()
         // Note: max_tokens value will default to the max for a given model
-        // claude-3-7-sonnet-latest ist the default model
     }
 
     @Test
     fun `should create simple MessageRequest without DSL`() {
         // given
         val request = MessageRequest {
-            messages += Message {
-                content += Text("Hey Claude!?")
-            }
+            model(Model.CLAUDE_SONNET_5_5)
+            messages = listOf(
+                Message {
+                    content = listOf(Text("Hey Claude!?"))
+                }
+            )
         }
 
         // when
@@ -129,7 +133,6 @@ class MessageRequestTest {
             }
         """.trimIndent()
         // Note: max_tokens value will default to the max for a given model
-        // claude-3-7-sonnet-latest ist the default model
     }
 
     // now we need some test tool
@@ -154,6 +157,7 @@ class MessageRequestTest {
     fun `should create MessageRequest with multiple tools`() {
         // given
         val request = MessageRequest {
+            model(Model.CLAUDE_SONNET_5_5)
             +Message {
                 +"Hey Claude!?"
             }
@@ -239,6 +243,7 @@ class MessageRequestTest {
     fun `should create MessageRequest with explicit ToolChoice`() {
         // given
         val request = MessageRequest {
+            model(Model.CLAUDE_SONNET_5_5)
             +Message {
                 +"What's the weather in Berlin?"
             }
@@ -405,9 +410,10 @@ class MessageRequestTest {
     }
 
     @Test
-    fun `should override default model and maxTokens via model DSL function`() {
+    fun `should override model and maxTokens via model DSL function`() {
         // given
-        val request = MessageRequest(model = Model.CLAUDE_HAIKU_4_5_20251001) {
+        val request = MessageRequest {
+            model(Model.CLAUDE_HAIKU_4_5_20251001)
             model(Model.CLAUDE_OPUS_4_6)
             +"Hey Claude!?"
         }
@@ -440,7 +446,8 @@ class MessageRequestTest {
         // given
         // the DSL form of setting outputConfig, the next test verifies
         // direct property assignment producing the same JSON
-        val request = MessageRequest(model = Model.CLAUDE_OPUS_4_8) {
+        val request = MessageRequest {
+            model(Model.CLAUDE_OPUS_4_8)
             outputConfig { effort = Effort.XHIGH }
             +"Hey Claude!?"
         }
@@ -476,7 +483,8 @@ class MessageRequestTest {
         // given
         // the property assignment form of setting outputConfig, expected JSON
         // is identical to the DSL form verified by the previous test
-        val request = MessageRequest(model = Model.CLAUDE_OPUS_4_8) {
+        val request = MessageRequest {
+            model(Model.CLAUDE_OPUS_4_8)
             outputConfig = OutputConfig {
                 effort = Effort.XHIGH
             }
@@ -512,7 +520,8 @@ class MessageRequestTest {
     @Test
     fun `should not serialize output_config when it is not set`() {
         // given
-        val request = MessageRequest(model = Model.CLAUDE_OPUS_4_8) {
+        val request = MessageRequest {
+            model(Model.CLAUDE_OPUS_4_8)
             +"Hey Claude!?"
         }
 
@@ -543,6 +552,7 @@ class MessageRequestTest {
     fun `should create MessageRequest with metadata`() {
         // given
         val request = MessageRequest {
+            model(Model.CLAUDE_SONNET_5_5)
             +"Hey Claude!?"
             metadata = Metadata {
                 userId = "user-42"
@@ -579,6 +589,7 @@ class MessageRequestTest {
     fun `should create MessageRequest with system prompt`() {
         // given
         val request = MessageRequest {
+            model(Model.CLAUDE_SONNET_5_5)
             system("You are a helpful assistant")
             +"Hey Claude!?"
         }

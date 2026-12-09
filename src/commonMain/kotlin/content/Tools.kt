@@ -17,7 +17,9 @@
 package com.xemantic.ai.anthropic.content
 
 import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.ai.anthropic.json.StringToTextSerializer
 import com.xemantic.ai.anthropic.json.anthropicJson
+import com.xemantic.ai.anthropic.tool.Tool
 import com.xemantic.kotlin.data.api.DataApi
 import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
 import kotlinx.serialization.KeepGeneratedSerializer
@@ -63,6 +65,13 @@ abstract class ServerToolUse<Input> : Content() {
 
 }
 
+/**
+ * The result of using a tool.
+ *
+ * @property content the content of the result. The API accepts it also as
+ *   a plain string, which is decoded as a single [Text], and always
+ *   encoded as an array of content blocks.
+ */
 @Serializable(with = ToolResultSerializer::class)
 @KeepGeneratedSerializer
 @SerialName("tool_result")
@@ -84,30 +93,6 @@ class ToolResult(
 }
 
 /**
- * Adds this text to the [ToolResultBuilder.content].
- */
-context(builder: ToolResultBuilder)
-operator fun String.unaryPlus() {
-    builder.content = builder.content.orEmpty() + Text(this)
-}
-
-/**
- * Adds this content to the [ToolResultBuilder.content].
- */
-context(builder: ToolResultBuilder)
-operator fun Content.unaryPlus() {
-    builder.content = builder.content.orEmpty() + this
-}
-
-/**
- * Adds these content elements to the [ToolResultBuilder.content].
- */
-context(builder: ToolResultBuilder)
-operator fun Collection<Content>.unaryPlus() {
-    builder.content = builder.content.orEmpty() + this
-}
-
-/**
  * Marks the tool result as an error described by the [message].
  */
 fun ToolResultBuilder.error(message: String) {
@@ -125,8 +110,109 @@ object ToolUseSerializer : AdditionalPropertiesSerializer<ToolUse>(
 
 /**
  * Keeps the JSON properties not declared by the [ToolResult]
- * in its [ToolResult.additionalProperties].
+ * in its [ToolResult.additionalProperties], and decodes the `content`
+ * given as a plain string as a single [Text].
  */
 object ToolResultSerializer : AdditionalPropertiesSerializer<ToolResult>(
-    ToolResult.generatedSerializer()
+    StringToTextSerializer(ToolResult.generatedSerializer(), property = "content")
+)
+
+/**
+ * Adds a tool to the conversation, in
+ * a [com.xemantic.ai.anthropic.message.Message.System], without
+ * altering the tools of the request.
+ *
+ * @property tool the definition of the tool being added.
+ */
+@Serializable(with = ToolAdditionSerializer::class)
+@KeepGeneratedSerializer
+@SerialName("tool_addition")
+@DataApi
+class ToolAddition(
+    val tool: ToolDefinition,
+    @SerialName("cache_control")
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
+) : Content() {
+
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
+
+}
+
+/**
+ * The definition of a tool added with a [ToolAddition].
+ *
+ * @property type the type of the definition.
+ * @property definition the tool.
+ * @property additionalProperties the JSON properties not declared by this class.
+ */
+@Serializable(with = ToolDefinitionSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class ToolDefinition(
+    val type: String = "tool_definition",
+    val definition: Tool,
+    val additionalProperties: Map<String, JsonElement?>? = null
+)
+
+/**
+ * Creates the [ToolAddition] of the [tool].
+ *
+ * @param tool the tool to add.
+ * @param block the optional configuration of the remaining properties.
+ */
+fun ToolAddition(
+    tool: Tool,
+    block: ToolAdditionBuilder.() -> Unit = {}
+): ToolAddition = ToolAddition {
+    this.tool = ToolDefinition(definition = tool)
+    block()
+}
+
+/**
+ * A reference to a tool, e.g. the one found by a tool search, and
+ * returned in the content of a [ToolResult].
+ *
+ * @property toolName the name of the referenced tool.
+ */
+@Serializable(with = ToolReferenceSerializer::class)
+@KeepGeneratedSerializer
+@SerialName("tool_reference")
+@DataApi
+class ToolReference(
+    @SerialName("tool_name")
+    val toolName: String,
+    @SerialName("cache_control")
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
+) : Content() {
+
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
+
+}
+
+/**
+ * Keeps the JSON properties not declared by the [ToolAddition]
+ * in its [ToolAddition.additionalProperties].
+ */
+object ToolAdditionSerializer : AdditionalPropertiesSerializer<ToolAddition>(
+    ToolAddition.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [ToolDefinition]
+ * in its [ToolDefinition.additionalProperties].
+ */
+object ToolDefinitionSerializer : AdditionalPropertiesSerializer<ToolDefinition>(
+    ToolDefinition.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [ToolReference]
+ * in its [ToolReference.additionalProperties].
+ */
+object ToolReferenceSerializer : AdditionalPropertiesSerializer<ToolReference>(
+    ToolReference.generatedSerializer()
 )

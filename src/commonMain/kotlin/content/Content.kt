@@ -21,10 +21,12 @@ import com.xemantic.ai.anthropic.citation.Citation
 import com.xemantic.ai.anthropic.json.ContentSerializer
 import com.xemantic.ai.anthropic.json.toPrettyJson
 import com.xemantic.ai.file.magic.MediaType
-import com.xemantic.kotlin.data.api.DataApiDsl
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
 import com.xemantic.ai.file.magic.detectMediaType
 import com.xemantic.ai.file.magic.readBytes
 import kotlinx.io.files.Path
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -58,6 +60,9 @@ sealed class Content {
         is ToolResult -> copy { this.cacheControl = cacheControl }
         is ThinkingBlock -> copy { this.cacheControl = cacheControl }
         is RedactedThinkingBlock -> copy { this.cacheControl = cacheControl }
+        is ToolAddition -> copy { this.cacheControl = cacheControl }
+        is ToolReference -> copy { this.cacheControl = cacheControl }
+        is UnknownContent -> copy { this.cacheControl = cacheControl }
         is ServerToolUse<*> -> {
             throw IllegalStateException(
                 "Unsupported ServerToolUse: $this"
@@ -67,34 +72,39 @@ sealed class Content {
 
 }
 
-interface WithCitations {
+/**
+ * A content block this version of the SDK does not know, e.g. the one
+ * introduced to the API after this SDK was released.
+ *
+ * @property type the type of the content block.
+ * @property additionalProperties the remaining JSON properties of the content block.
+ */
+@Serializable(with = UnknownContentSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class UnknownContent(
+    val type: String,
+    @SerialName("cache_control")
+    override val cacheControl: CacheControl? = null,
+    override val additionalProperties: Map<String, JsonElement?>? = null
+) : Content() {
 
-    val citations: List<Citation>?
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
 }
 
 /**
- * Allows to add [Content], via [unaryPlus] operator
- * overloading, to the list of [Content] elements used during
- * the [com.xemantic.ai.anthropic.message.Message] or the [ToolResult]
- * building process.
+ * Keeps the JSON properties not declared by the [UnknownContent]
+ * in its [UnknownContent.additionalProperties].
  */
-@DataApiDsl
-abstract class ContentListBuilder {
+object UnknownContentSerializer : AdditionalPropertiesSerializer<UnknownContent>(
+    UnknownContent.generatedSerializer()
+)
 
-    var content: List<Content> = emptyList()
+interface WithCitations {
 
-    operator fun Content.unaryPlus() {
-        content += this
-    }
-
-    operator fun String.unaryPlus() {
-        content += Text(this)
-    }
-
-    operator fun Collection<Content>.unaryPlus() {
-        content += this
-    }
+    val citations: List<Citation>?
 
 }
 

@@ -16,7 +16,7 @@
 
 package com.xemantic.ai.anthropic
 
-import com.xemantic.ai.anthropic.message.MessageRequest
+import com.xemantic.ai.anthropic.message.MessageRequestBuilder
 import com.xemantic.ai.anthropic.message.MessageResponse
 import kotlinx.coroutines.runBlocking
 import java.util.function.Consumer
@@ -42,7 +42,7 @@ class JavaAnthropic private constructor(
     inner class Messages {
 
         fun createBlocking(
-            builder: Consumer<MessageRequest.Builder>
+            builder: Consumer<MessageRequestBuilder>
         ): MessageResponse = runBlocking {
             anthropic.messages.create { builder.accept(this) }
         }

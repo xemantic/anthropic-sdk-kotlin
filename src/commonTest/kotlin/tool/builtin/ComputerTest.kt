@@ -16,10 +16,12 @@
 
 package com.xemantic.ai.anthropic.tool.builtin
 
+import com.xemantic.ai.anthropic.tool.Input
 import com.xemantic.ai.anthropic.Anthropic
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.message.StopReason
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.ai.anthropic.tool.Computer
 import com.xemantic.ai.anthropic.tool.Tool

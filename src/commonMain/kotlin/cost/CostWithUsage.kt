@@ -19,7 +19,11 @@ package com.xemantic.ai.anthropic.cost
 import com.xemantic.ai.anthropic.Model
 import com.xemantic.ai.anthropic.json.toPrettyJson
 import com.xemantic.ai.anthropic.usage.Usage
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Token and request counts. The token counts and [webSearchRequests]
@@ -31,17 +35,27 @@ import kotlinx.serialization.Serializable
  * summed across many responses. They carry no request attributes (fast mode,
  * data residency, batch processing), therefore they cannot be priced:
  * the [Cost] is calculated per response, see [pricedBy].
+ *
+ * Every count which is not specified is zero, so that the counts
+ * serialized before a category was added can still be read.
+ *
+ * @property additionalProperties the JSON properties not declared by this class,
+ *   e.g. the counts written by a newer version of this SDK. They are retained
+ *   when the counts are serialized again, but not when the counts are summed.
  */
-@Serializable
-data class UsageCounts(
-    val inputTokens: Long,
-    val outputTokens: Long,
-    val cache5mCreationInputTokens: Long,
-    val cache1hCreationInputTokens: Long,
-    val cacheReadInputTokens: Long,
-    val webSearchRequests: Long,
-    val webFetchRequests: Long,
-    val codeExecutionRequests: Long
+@Serializable(with = UsageCountsSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class UsageCounts(
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cache5mCreationInputTokens: Long = 0,
+    val cache1hCreationInputTokens: Long = 0,
+    val cacheReadInputTokens: Long = 0,
+    val webSearchRequests: Long = 0,
+    val webFetchRequests: Long = 0,
+    val codeExecutionRequests: Long = 0,
+    val additionalProperties: Map<String, JsonElement?>? = null
 ) {
 
     operator fun plus(
@@ -59,22 +73,22 @@ data class UsageCounts(
 
     companion object {
 
-        val ZERO = UsageCounts(
-            inputTokens = 0,
-            outputTokens = 0,
-            cache5mCreationInputTokens = 0,
-            cache1hCreationInputTokens = 0,
-            cacheReadInputTokens = 0,
-            webSearchRequests = 0,
-            webFetchRequests = 0,
-            codeExecutionRequests = 0
-        )
+        val ZERO = UsageCounts()
 
     }
 
+    // without it @DataApi would generate the data-class-like toString
     override fun toString(): String = toPrettyJson()
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [UsageCounts]
+ * in its [UsageCounts.additionalProperties].
+ */
+object UsageCountsSerializer : AdditionalPropertiesSerializer<UsageCounts>(
+    UsageCounts.generatedSerializer()
+)
 
 /**
  * The counts of this usage, which can be summed with the counts of other responses.
@@ -97,11 +111,17 @@ fun Usage.toCounts(): UsageCounts = UsageCounts(
  * The [Cost] together with the [UsageCounts] it was charged for.
  * It describes either a single response, see [pricedBy],
  * or, when summed, any number of them.
+ *
+ * @property additionalProperties the JSON properties not declared by this class.
+ *   They are retained when the instance is serialized again, but not when summed.
  */
-@Serializable
-data class CostWithUsage(
+@Serializable(with = CostWithUsageSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class CostWithUsage(
     val cost: Cost,
-    val usage: UsageCounts
+    val usage: UsageCounts,
+    val additionalProperties: Map<String, JsonElement?>? = null
 ) {
 
     operator fun plus(
@@ -117,9 +137,18 @@ data class CostWithUsage(
 
     }
 
+    // without it @DataApi would generate the data-class-like toString
     override fun toString(): String = toPrettyJson()
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [CostWithUsage]
+ * in its [CostWithUsage.additionalProperties].
+ */
+object CostWithUsageSerializer : AdditionalPropertiesSerializer<CostWithUsage>(
+    CostWithUsage.generatedSerializer()
+)
 
 /**
  * Prices this usage, the usage of a single response, with the rates of the [model].

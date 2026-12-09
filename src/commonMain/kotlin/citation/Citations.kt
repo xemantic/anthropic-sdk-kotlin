@@ -17,9 +17,13 @@
 package com.xemantic.ai.anthropic.citation
 
 import com.xemantic.ai.anthropic.json.toPrettyJson
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 /**
@@ -53,9 +57,11 @@ sealed class Citation {
      * @property startCharIndex 0-indexed start position (inclusive)
      * @property endCharIndex 0-indexed end position (exclusive)
      */
-    @Serializable
+    @Serializable(with = CitationCharLocationSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("char_location")
-    class CharLocation private constructor(
+    @DataApi
+    class CharLocation(
         @SerialName("cited_text")
         override val citedText: String,
         @SerialName("document_index")
@@ -65,26 +71,12 @@ sealed class Citation {
         @SerialName("start_char_index")
         val startCharIndex: Int,
         @SerialName("end_char_index")
-        val endCharIndex: Int
+        val endCharIndex: Int,
+        val additionalProperties: Map<String, JsonElement?>? = null
     ) : Citation() {
 
-        class Builder {
-
-            var citedText: String? = null
-            var documentIndex: Int? = null
-            var documentTitle: String? = null
-            var startCharIndex: Int? = null
-            var endCharIndex: Int? = null
-
-            fun build(): CharLocation = CharLocation(
-                citedText = requireNotNull(citedText) { "citedText cannot be null" },
-                documentIndex = requireNotNull(documentIndex) { "documentIndex cannot be null" },
-                documentTitle = documentTitle,
-                startCharIndex = requireNotNull(startCharIndex) { "startCharIndex cannot be null" },
-                endCharIndex = requireNotNull(endCharIndex) { "endCharIndex cannot be null" }
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
@@ -97,9 +89,11 @@ sealed class Citation {
      * @property startPageNumber 1-indexed start page (inclusive)
      * @property endPageNumber 1-indexed end page (exclusive)
      */
-    @Serializable
+    @Serializable(with = CitationPageLocationSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("page_location")
-    class PageLocation private constructor(
+    @DataApi
+    class PageLocation(
         @SerialName("cited_text")
         override val citedText: String,
         @SerialName("document_index")
@@ -109,26 +103,12 @@ sealed class Citation {
         @SerialName("start_page_number")
         val startPageNumber: Int,
         @SerialName("end_page_number")
-        val endPageNumber: Int
+        val endPageNumber: Int,
+        val additionalProperties: Map<String, JsonElement?>? = null
     ) : Citation() {
 
-        class Builder {
-
-            var citedText: String? = null
-            var documentIndex: Int? = null
-            var documentTitle: String? = null
-            var startPageNumber: Int? = null
-            var endPageNumber: Int? = null
-
-            fun build(): PageLocation = PageLocation(
-                citedText = requireNotNull(citedText) { "citedText cannot be null" },
-                documentIndex = requireNotNull(documentIndex) { "documentIndex cannot be null" },
-                documentTitle = documentTitle,
-                startPageNumber = requireNotNull(startPageNumber) { "startPageNumber cannot be null" },
-                endPageNumber = requireNotNull(endPageNumber) { "endPageNumber cannot be null" }
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
@@ -141,9 +121,11 @@ sealed class Citation {
      * @property startBlockIndex 0-indexed start block (inclusive)
      * @property endBlockIndex 0-indexed end block (exclusive)
      */
-    @Serializable
+    @Serializable(with = CitationContentBlockLocationSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("content_block_location")
-    class ContentBlockLocation private constructor(
+    @DataApi
+    class ContentBlockLocation(
         @SerialName("cited_text")
         override val citedText: String,
         @SerialName("document_index")
@@ -153,26 +135,12 @@ sealed class Citation {
         @SerialName("start_block_index")
         val startBlockIndex: Int,
         @SerialName("end_block_index")
-        val endBlockIndex: Int
+        val endBlockIndex: Int,
+        val additionalProperties: Map<String, JsonElement?>? = null
     ) : Citation() {
 
-        class Builder {
-
-            var citedText: String? = null
-            var documentIndex: Int? = null
-            var documentTitle: String? = null
-            var startBlockIndex: Int? = null
-            var endBlockIndex: Int? = null
-
-            fun build(): ContentBlockLocation = ContentBlockLocation(
-                citedText = requireNotNull(citedText) { "citedText cannot be null" },
-                documentIndex = requireNotNull(documentIndex) { "documentIndex cannot be null" },
-                documentTitle = documentTitle,
-                startBlockIndex = requireNotNull(startBlockIndex) { "startBlockIndex cannot be null" },
-                endBlockIndex = requireNotNull(endBlockIndex) { "endBlockIndex cannot be null" }
-            )
-
-        }
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
@@ -184,55 +152,59 @@ sealed class Citation {
      * @property title The title of the cited source
      * @property encryptedIndex A reference that must be passed back for multi-turn conversations
      */
-    @Serializable
+    @Serializable(with = CitationWebSearchResultLocationSerializer::class)
+    @KeepGeneratedSerializer
     @SerialName("web_search_result_location")
-    class WebSearchResultLocation private constructor(
+    @DataApi
+    class WebSearchResultLocation(
         @SerialName("cited_text")
         override val citedText: String,
         val url: String,
         val title: String,
         @SerialName("encrypted_index")
-        val encryptedIndex: String
+        val encryptedIndex: String,
+        val additionalProperties: Map<String, JsonElement?>? = null
     ) : Citation() {
 
-        class Builder {
-
-            var citedText: String? = null
-            var url: String? = null
-            var title: String? = null
-            var encryptedIndex: String? = null
-
-            fun build(): WebSearchResultLocation = WebSearchResultLocation(
-                citedText = requireNotNull(citedText) { "citedText cannot be null" },
-                url = requireNotNull(url) { "url cannot be null" },
-                title = requireNotNull(title) { "title cannot be null" },
-                encryptedIndex = requireNotNull(encryptedIndex) { "encryptedIndex cannot be null" }
-            )
-
-        }
-
-    }
-
-    companion object {
-
-        fun CharLocation(
-            block: CharLocation.Builder.() -> Unit
-        ): CharLocation = CharLocation.Builder().apply(block).build()
-
-        fun PageLocation(
-            block: PageLocation.Builder.() -> Unit
-        ): PageLocation = PageLocation.Builder().apply(block).build()
-
-        fun ContentBlockLocation(
-            block: ContentBlockLocation.Builder.() -> Unit
-        ): ContentBlockLocation = ContentBlockLocation.Builder().apply(block).build()
-
-        fun WebSearchResultLocation(
-            block: WebSearchResultLocation.Builder.() -> Unit
-        ): WebSearchResultLocation = WebSearchResultLocation.Builder().apply(block).build()
+        // without it @DataApi would generate the data-class-like toString
+        override fun toString(): String = super.toString()
 
     }
 
     override fun toString(): String = toPrettyJson()
 
+    companion object
+
 }
+
+/**
+ * Keeps the JSON properties not declared by the [Citation.CharLocation]
+ * in its [Citation.CharLocation.additionalProperties].
+ */
+object CitationCharLocationSerializer : AdditionalPropertiesSerializer<Citation.CharLocation>(
+    Citation.CharLocation.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [Citation.PageLocation]
+ * in its [Citation.PageLocation.additionalProperties].
+ */
+object CitationPageLocationSerializer : AdditionalPropertiesSerializer<Citation.PageLocation>(
+    Citation.PageLocation.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [Citation.ContentBlockLocation]
+ * in its [Citation.ContentBlockLocation.additionalProperties].
+ */
+object CitationContentBlockLocationSerializer : AdditionalPropertiesSerializer<Citation.ContentBlockLocation>(
+    Citation.ContentBlockLocation.generatedSerializer()
+)
+
+/**
+ * Keeps the JSON properties not declared by the [Citation.WebSearchResultLocation]
+ * in its [Citation.WebSearchResultLocation.additionalProperties].
+ */
+object CitationWebSearchResultLocationSerializer : AdditionalPropertiesSerializer<Citation.WebSearchResultLocation>(
+    Citation.WebSearchResultLocation.generatedSerializer()
+)

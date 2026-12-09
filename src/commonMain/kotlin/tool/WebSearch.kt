@@ -16,13 +16,27 @@
 
 package com.xemantic.ai.anthropic.tool
 
+import com.xemantic.ai.anthropic.cache.CacheControl
 import com.xemantic.ai.anthropic.location.UserLocation
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
-@SerialName("web_search")
-class WebSearch private constructor(
+/**
+ * The web search server tool.
+ *
+ * @property type the versioned type of the tool.
+ * @property additionalProperties the JSON properties not declared by this class.
+ */
+@Serializable(with = WebSearchSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class WebSearch(
+    override val name: String = "web_search",
+    override val type: String = "web_search_20250305",
     @SerialName("max_uses")
     val maxUses: Int? = null,
     @SerialName("allowed_domains")
@@ -30,11 +44,11 @@ class WebSearch private constructor(
     @SerialName("blocked_domains")
     val blockedDomains: List<String>? = null,
     @SerialName("user_location")
-    val userLocation: UserLocation? = null
-) : BuiltInTool<WebSearch.Input>(
-    name = "web_search",
-    type = "web_search_20250305"
-) {
+    val userLocation: UserLocation? = null,
+    @SerialName("cache_control")
+    override val cacheControl: CacheControl? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
+) : BuiltInTool<WebSearch.Input>() {
 
     /**
      * Input for the web search tool.
@@ -44,32 +58,22 @@ class WebSearch private constructor(
      * @param query The search query to execute
      */
     @Serializable
-    data class Input(
+    @DataApi
+    class Input(
         val query: String
     )
 
-    class Builder {
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
-        var maxUses: Int? = null
-        var allowedDomains: List<String>? = null
-        var blockedDomains: List<String>? = null
-        var userLocation: UserLocation? = null
-
-        fun build(): WebSearch = WebSearch(
-            maxUses = maxUses,
-            allowedDomains = allowedDomains,
-            blockedDomains = blockedDomains,
-            userLocation = userLocation
-        )
-
-    }
-
-    companion object {
-
-        operator fun invoke(
-            block: WebSearch.Builder.() -> Unit = {}
-        ): WebSearch = WebSearch.Builder().apply(block).build()
-
-    }
+    companion object
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [WebSearch]
+ * in its [WebSearch.additionalProperties].
+ */
+object WebSearchSerializer : AdditionalPropertiesSerializer<WebSearch>(
+    WebSearch.generatedSerializer()
+)

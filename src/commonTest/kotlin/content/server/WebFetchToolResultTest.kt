@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2025-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,12 +17,7 @@
 package com.xemantic.ai.anthropic.content.server
 
 import com.xemantic.ai.anthropic.cache.CacheControl
-import com.xemantic.ai.anthropic.content.copy
-import com.xemantic.ai.anthropic.content.Content
-import com.xemantic.ai.anthropic.content.Document
-import com.xemantic.ai.anthropic.content.Source
-import com.xemantic.ai.anthropic.content.Text
-import com.xemantic.ai.anthropic.content.WebFetchToolResult
+import com.xemantic.ai.anthropic.content.*
 import com.xemantic.ai.anthropic.json.anthropicJson
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
@@ -172,7 +167,7 @@ class WebFetchToolResultTest {
             "unavailable" to WebFetchToolResult.Error.Code.UNAVAILABLE
         )
 
-        errorCodes.forEach { (jsonCode, enumValue) ->
+        errorCodes.forEach { [jsonCode, enumValue] ->
             anthropicJson.decodeFromString<Content>(
                 """
                 {
@@ -198,16 +193,16 @@ class WebFetchToolResultTest {
     fun `should return string representation of WebFetchToolResult with Result`() {
         val result = WebFetchToolResult {
             toolUseId = "srvtoolu_017DYtKUHkZAaTZsxxwFtF7s"
-            content = WebFetchToolResult.Result(
-                url = "https://xemantic.com/ai/",
-                retrievedAt = Instant.parse("2025-10-17T15:22:49.286Z"),
+            content = WebFetchToolResult.Result {
+                url = "https://xemantic.com/ai/"
+                retrievedAt = Instant.parse("2025-10-17T15:22:49.286Z")
                 content = Document {
                     source = Source.Text {
                         data = "Xemantic AI\nScience Hackathon\n ..."
                     }
                     title = "Xemantic AI"
                 }
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }
 
@@ -241,16 +236,16 @@ class WebFetchToolResultTest {
         // given
         val original = WebFetchToolResult {
             toolUseId = "srvtoolu_017DYtKUHkZAaTZsxxwFtF7s"
-            content = WebFetchToolResult.Result(
-                url = "https://xemantic.com/ai/",
-                retrievedAt = Instant.parse("2025-10-17T15:22:49.286Z"),
+            content = WebFetchToolResult.Result {
+                url = "https://xemantic.com/ai/"
+                retrievedAt = Instant.parse("2025-10-17T15:22:49.286Z")
                 content = Document {
                     source = Source.Text {
                         data = "Xemantic AI\nScience Hackathon\n ..."
                     }
                     title = "Xemantic AI"
                 }
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }
 
@@ -284,24 +279,24 @@ class WebFetchToolResultTest {
         // given
         val original = WebFetchToolResult {
             toolUseId = "srvtoolu_017DYtKUHkZAaTZsxxwFtF7s"
-            content = WebFetchToolResult.Result(
-                url = "https://xemantic.com/ai/",
-                retrievedAt = Instant.parse("2025-10-17T15:22:49.286Z"),
+            content = WebFetchToolResult.Result {
+                url = "https://xemantic.com/ai/"
+                retrievedAt = Instant.parse("2025-10-17T15:22:49.286Z")
                 content = Document {
                     source = Source.Text {
                         data = "Xemantic AI\nScience Hackathon\n ..."
                     }
                     title = "Xemantic AI"
                 }
-            )
+            }
         }
 
         // when
         val copy = original.copy {
             toolUseId = "toolu_new"
-            content = WebFetchToolResult.Error(
+            content = WebFetchToolResult.Error {
                 errorCode = WebFetchToolResult.Error.Code.URL_NOT_ALLOWED
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }
 

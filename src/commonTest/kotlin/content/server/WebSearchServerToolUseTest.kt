@@ -21,6 +21,7 @@ import com.xemantic.ai.anthropic.content.copy
 import com.xemantic.ai.anthropic.content.Content
 import com.xemantic.ai.anthropic.content.WebSearchServerToolUse
 import com.xemantic.ai.anthropic.json.anthropicJson
+import com.xemantic.ai.anthropic.tool.Input
 import com.xemantic.ai.anthropic.tool.WebSearch
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
@@ -35,9 +36,9 @@ class WebSearchServerToolUseTest {
     fun `should create WebSearchServerToolUse`() {
         WebSearchServerToolUse {
             id = "toolu_123"
-            input = WebSearch.Input(
+            input = WebSearch.Input {
                 query = "kotlin multiplatform"
-            )
+            }
         } should {
             be<WebSearchServerToolUse>()
             have(id == "toolu_123")
@@ -62,9 +63,9 @@ class WebSearchServerToolUseTest {
     fun `should return JSON for WebSearchServerToolUse toString`() {
         WebSearchServerToolUse {
             id = "toolu_456"
-            input = WebSearch.Input(
+            input = WebSearch.Input {
                 query = "kotlin multiplatform"
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }.toString() sameAsJson """
             {
@@ -86,9 +87,9 @@ class WebSearchServerToolUseTest {
         // given
         val toolUse = WebSearchServerToolUse {
             id = "toolu_456"
-            input = WebSearch.Input(
+            input = WebSearch.Input {
                 query = "anthropic API"
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }
 
@@ -151,9 +152,9 @@ class WebSearchServerToolUseTest {
     fun `should copy WebSearchServerToolUse`() {
         WebSearchServerToolUse {
             id = "toolu_abc"
-            input = WebSearch.Input(
+            input = WebSearch.Input {
                 query = "original query"
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         }.copy {} should {
             have(id == "toolu_abc")
@@ -171,15 +172,15 @@ class WebSearchServerToolUseTest {
     fun `should copy WebSearchServerToolUse while altering properties`() {
         WebSearchServerToolUse {
             id = "toolu_303"
-            input = WebSearch.Input(
+            input = WebSearch.Input {
                 query = "old query"
-            )
+            }
             cacheControl = null
         }.copy {
             id = "toolu_404"
-            input = WebSearch.Input(
+            input = WebSearch.Input {
                 query = "new query"
-            )
+            }
             cacheControl = CacheControl.Ephemeral()
         } should {
             have(id == "toolu_404")

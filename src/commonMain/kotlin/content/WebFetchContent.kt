@@ -62,7 +62,8 @@ class WebFetchToolResult(
 
     @Serializable
     @SerialName("web_fetch_result")
-    data class Result(
+    @DataApi
+    class Result(
         val url: String,
         @SerialName("retrieved_at")
         val retrievedAt: Instant,
@@ -71,7 +72,8 @@ class WebFetchToolResult(
 
     @Serializable
     @SerialName("web_fetch_tool_result_error")
-    data class Error(
+    @DataApi
+    class Error(
         @SerialName("error_code")
         val errorCode: Code
     ) : WebFetchContent {
@@ -109,6 +111,8 @@ class WebFetchToolResult(
 
     // without it @DataApi would generate the data-class-like toString
     override fun toString(): String = super.toString()
+
+    companion object
 
 }
 

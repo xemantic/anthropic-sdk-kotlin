@@ -16,107 +16,84 @@
 
 package com.xemantic.ai.anthropic.tool
 
+import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
-@SerialName("computer")
-class Computer private constructor(
+/**
+ * The computer use tool.
+ *
+ * @property type the versioned type of the tool.
+ * @property additionalProperties the JSON properties not declared by this class.
+ */
+@Serializable(with = ComputerSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class Computer(
+    override val name: String = "computer",
+    override val type: String = "computer_20250124",
     @SerialName("display_width_px")
     val displayWidthPx: Int,
     @SerialName("display_height_px")
     val displayHeightPx: Int,
     @SerialName("display_number")
-    val displayNumber: Int? = null
-) : BuiltInTool<Computer.Input>(
-    name = "computer",
-    type = "computer_20250124"
-) {
+    val displayNumber: Int? = null,
+    @SerialName("cache_control")
+    override val cacheControl: CacheControl? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
+) : BuiltInTool<Computer.Input>() {
 
     @Suppress("unused")
     enum class Action {
-
         @SerialName("key")
         KEY,
-
         @SerialName("type")
         TYPE,
-
         @SerialName("mouse_move")
         MOUSE_MOVE,
-
         @SerialName("left_click")
         LEFT_CLICK,
-
         @SerialName("left_click_drag")
         LEFT_CLICK_DRAG,
-
         @SerialName("right_click")
         RIGHT_CLICK,
-
         @SerialName("middle_click")
         MIDDLE_CLICK,
-
         @SerialName("double_click")
         DOUBLE_CLICK,
-
         @SerialName("screenshot")
         SCREENSHOT,
-
         @SerialName("cursor_position")
         CURSOR_POSITION
     }
 
     @Serializable
-    data class Coordinate(val x: Int, val y: Int)
+    @DataApi
+    class Coordinate(val x: Int, val y: Int)
 
     @Serializable
-    class Input private constructor(
+    @DataApi
+    class Input(
         val action: Action,
-        val coordinate: Coordinate?,
-        val text: String?
-    ) {
+        val coordinate: Coordinate? = null,
+        val text: String? = null
+    )
 
-        class Builder {
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
-            var action: Action? = null
-            var coordinate: Coordinate? = null
-            var text: String? = null
-
-            fun build(): Input = Input(
-                requireNotNull(action) { "action cannot be null" },
-                coordinate,
-                text
-            )
-
-        }
-
-    }
-
-    class Builder {
-
-        var displayWidthPx: Int? = null
-        var displayHeightPx: Int? = null
-        var displayNumber: Int? = null
-
-        fun build(): Computer = Computer(
-            requireNotNull(displayWidthPx) { "displayWidthPx cannot be null" },
-            requireNotNull(displayHeightPx) { "displayHeightPx cannot be null" },
-            displayNumber
-        )
-
-    }
-
-    companion object {
-
-        fun Input(
-            block: Input.Builder.() -> Unit
-        ): Input = Input.Builder().apply(block).build()
-
-        operator fun invoke(
-            block: Computer.Builder.() -> Unit,
-        ): Computer = Computer.Builder().apply(block).build()
-
-    }
+    companion object
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [Computer]
+ * in its [Computer.additionalProperties].
+ */
+object ComputerSerializer : AdditionalPropertiesSerializer<Computer>(
+    Computer.generatedSerializer()
+)

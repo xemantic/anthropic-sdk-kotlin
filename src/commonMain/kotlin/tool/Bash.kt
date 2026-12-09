@@ -16,58 +16,55 @@
 
 package com.xemantic.ai.anthropic.tool
 
+import com.xemantic.ai.anthropic.cache.CacheControl
+import com.xemantic.kotlin.data.api.DataApi
+import com.xemantic.kotlin.data.api.json.AdditionalPropertiesSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
-@SerialName("bash")
-class Bash private constructor() : BuiltInTool<Bash.Input>(
-    name = "bash",
-    type = "bash_20250124"
-) {
+/**
+ * The bash tool.
+ *
+ * @property type the versioned type of the tool.
+ * @property additionalProperties the JSON properties not declared by this class.
+ */
+@Serializable(with = BashSerializer::class)
+@KeepGeneratedSerializer
+@DataApi
+class Bash(
+    override val name: String = "bash",
+    override val type: String = "bash_20250124",
+    @SerialName("cache_control")
+    override val cacheControl: CacheControl? = null,
+    val additionalProperties: Map<String, JsonElement?>? = null
+) : BuiltInTool<Bash.Input>() {
 
     /**
-     * Creates `bash` tool input.
+     * The `bash` tool input.
      *
-     * @param command The bash command to run. Required unless the tool is being restarted.
-     * @param restart Specifying true will restart this tool. Otherwise, leave this unspecified.
+     * @property command The bash command to run. Required unless the tool is being restarted.
+     * @property restart Specifying true will restart this tool. Otherwise, leave this unspecified.
      */
     @Serializable
-    class Input private constructor(
-        val command: String?,
-        val restart: Boolean?
-    ) {
+    @DataApi
+    class Input(
+        val command: String? = null,
+        val restart: Boolean? = null
+    )
 
-        class Builder {
+    // without it @DataApi would generate the data-class-like toString
+    override fun toString(): String = super.toString()
 
-            var command: String? = null
-            var restart: Boolean? = null
-
-            fun build(): Input = Input(
-                command,
-                restart
-            )
-
-        }
-
-    }
-
-    class Builder {
-
-        fun build(): Bash = Bash()
-
-    }
-
-    companion object {
-
-        fun Input(
-            block: Input.Builder.() -> Unit
-        ): Input = Input.Builder().apply(block).build()
-
-        operator fun invoke(
-            block: Bash.Builder.() -> Unit = {}
-        ): Bash = Bash.Builder().apply(block).build()
-
-    }
+    companion object
 
 }
+
+/**
+ * Keeps the JSON properties not declared by the [Bash]
+ * in its [Bash.additionalProperties].
+ */
+object BashSerializer : AdditionalPropertiesSerializer<Bash>(
+    Bash.generatedSerializer()
+)

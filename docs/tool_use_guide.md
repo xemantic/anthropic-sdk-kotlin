@@ -14,7 +14,7 @@ class Sonnet(val verses: List<Verse>)
 class Verse(val text: String)
 
 val anthropic = Anthropic {
-    // the default model, Claude Sonnet 5.5, rejects forced tool use (ToolChoice.Tool)
+    // not every model accepts forced tool use (ToolChoice.Tool), e.g. Claude Sonnet 5.5 rejects it
     defaultModel(Model.CLAUDE_SONNET_4_6)
 }
 
@@ -41,7 +41,7 @@ That's it! You've defined a tool and extracted structured output from Claude.
 - We define a `Sonnet` class to describe the data structure we want
 - `Tool<Sonnet>()` creates a tool from that class
 - `toolChoice = ToolChoice.Tool<Sonnet>()` forces Claude to use this specific tool
-- `defaultModel(Model.CLAUDE_SONNET_4_6)` selects a model which accepts forced tool use — the default model, Claude Sonnet 5.5, rejects `ToolChoice.Tool` and `ToolChoice.Any` with HTTP 400
+- `defaultModel(Model.CLAUDE_SONNET_4_6)` selects a model which accepts forced tool use — some models, e.g. Claude Sonnet 5.5, reject `ToolChoice.Tool` and `ToolChoice.Any` with HTTP 400
 - `response.toolUseInput<Sonnet>()` extracts the structured data
 
 > [!NOTE]
@@ -64,7 +64,7 @@ data class ResearchPaper(
 data class Author(val name: String)
 
 val anthropic = Anthropic {
-    // the default model, Claude Sonnet 5.5, rejects forced tool use (ToolChoice.Tool)
+    // not every model accepts forced tool use (ToolChoice.Tool), e.g. Claude Sonnet 5.5 rejects it
     defaultModel(Model.CLAUDE_SONNET_4_6)
 }
 
@@ -118,6 +118,7 @@ val toolbox = Toolbox {
 }
 
 val anthropic = Anthropic {
+    defaultModel(Model.CLAUDE_SONNET_5_5)
     defaultTools = toolbox.tools
 }
 
@@ -226,6 +227,7 @@ val toolbox = Toolbox {
 
 // Set as default for all requests
 val anthropic = Anthropic {
+    defaultModel(Model.CLAUDE_SONNET_5_5)
     defaultTools = toolbox.tools
 }
 
@@ -273,6 +275,7 @@ val toolbox = Toolbox {
 }
 
 val anthropic = Anthropic {
+    defaultModel(Model.CLAUDE_SONNET_5_5)
     defaultTools = toolbox.tools
 }
 
@@ -331,7 +334,7 @@ val toolbox = Toolbox {
 }
 
 val anthropic = Anthropic {
-    // the default model, Claude Sonnet 5.5, rejects forced tool use (ToolChoice.Tool)
+    // not every model accepts forced tool use (ToolChoice.Tool), e.g. Claude Sonnet 5.5 rejects it
     defaultModel(Model.CLAUDE_SONNET_4_6)
     defaultTools = toolbox.tools
 }
@@ -401,7 +404,7 @@ toolChoice = ToolChoice.Auto {
 - `Tool`: When you need a specific tool (e.g., structured output extraction)
 
 > [!IMPORTANT]
-> Not every model accepts forced tool use. The default model, Claude Sonnet 5.5, rejects `ToolChoice.Any` and `ToolChoice.Tool` with HTTP 400. Either select a model which accepts them, e.g. `defaultModel(Model.CLAUDE_SONNET_4_6)`, or keep `ToolChoice.Auto` and ask for the tool in the prompt.
+> Not every model accepts forced tool use, e.g. Claude Sonnet 5.5 rejects `ToolChoice.Any` and `ToolChoice.Tool` with HTTP 400. Either select a model which accepts them, e.g. `defaultModel(Model.CLAUDE_SONNET_4_6)`, or keep `ToolChoice.Auto` and ask for the tool in the prompt.
 
 ## Tool Return Types
 
@@ -550,7 +553,7 @@ class Verse(
 )
 
 val anthropic = Anthropic {
-    // the default model, Claude Sonnet 5.5, rejects forced tool use (ToolChoice.Tool)
+    // not every model accepts forced tool use (ToolChoice.Tool), e.g. Claude Sonnet 5.5 rejects it
     defaultModel(Model.CLAUDE_SONNET_4_6)
 }
 
@@ -625,6 +628,7 @@ Anthropic provides special built-in tools for computer control (requires Beta ac
 
 ```kotlin
 val anthropic = Anthropic {
+    defaultModel(Model.CLAUDE_SONNET_5_5)
     +Beta.COMPUTER_USE_2025_01_24
 }
 
@@ -677,6 +681,7 @@ val toolbox = Toolbox {
 }
 
 val anthropic = Anthropic {
+    defaultModel(Model.CLAUDE_SONNET_5_5)
     defaultTools = toolbox.tools
 }
 

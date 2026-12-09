@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2025 Kazimierz Pogoda / Xemantic
+ * Copyright 2024-2026 Xemantic contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,9 @@ package com.xemantic.ai.anthropic.message
 
 import com.xemantic.ai.anthropic.Response
 import com.xemantic.ai.anthropic.content.*
+import com.xemantic.ai.anthropic.content.Result
 import com.xemantic.ai.anthropic.json.anthropicJson
+import com.xemantic.ai.anthropic.tool.Input
 import com.xemantic.ai.anthropic.tool.WebFetch
 import com.xemantic.ai.anthropic.usage.Usage
 import com.xemantic.kotlin.test.*
@@ -69,7 +71,7 @@ class MessageResponseTest {
         response should {
             be<MessageResponse>()
             have(id == "msg_01PspkNzNG3nrf5upeTsmWLF")
-            have(role == Role.ASSISTANT)
+            have(role == "assistant")
             have(model == "claude-sonnet-4-5-20250929")
             have(content.size == 1)
             have(stopReason == StopReason.ToolUse)
@@ -95,50 +97,50 @@ class MessageResponseTest {
 
     @Test
     fun `should return response text content`() {
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 Text("bar")
-            ),
-            model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = "claude-3-5-sonnet-20241022"
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 419
                 outputTokens = 86
             }
-        )
+        }
         assert(response.text == "bar")
     }
 
     // most likely never happens, but let's check anyway
     @Test
     fun `should return response text content with multiple texts`() {
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 Text("bar "),
                 Text("buzz")
-            ),
-            model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = "claude-3-5-sonnet-20241022"
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 419
                 outputTokens = 86
             }
-        )
+        }
         assert(response.text == "bar buzz")
     }
 
     // most likely never happens, but let's check anyway
     @Test
     fun `should return null text if response does not contain Text content`() {
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 ToolUse {
                     id = "42"
@@ -147,23 +149,23 @@ class MessageResponseTest {
                         put("foo", JsonPrimitive("bar"))
                     }
                 }
-            ),
-            model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = "claude-3-5-sonnet-20241022"
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 419
                 outputTokens = 86
             }
-        )
+        }
         assert(response.text == null)
     }
 
     @Test
     fun `should return the first toolUse if the content contains ToolUse`() {
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 ToolUse {
                     id = "42"
@@ -172,15 +174,15 @@ class MessageResponseTest {
                         put("foo", JsonPrimitive("bar"))
                     }
                 }
-            ),
-            model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = "claude-3-5-sonnet-20241022"
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 419
                 outputTokens = 86
             }
-        )
+        }
         response.toolUse should {
             have(id == "42")
             have(name == "tool42")
@@ -189,9 +191,9 @@ class MessageResponseTest {
 
     @Test
     fun `should return the first toolUse if the content contains multiple ToolUse`() {
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 ToolUse {
                     id = "42"
@@ -207,15 +209,15 @@ class MessageResponseTest {
                         put("foo", JsonPrimitive("bar"))
                     }
                 }
-            ),
-            model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = "claude-3-5-sonnet-20241022"
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 419
                 outputTokens = 86
             }
-        )
+        }
         response.toolUse should {
             have(id == "42")
             have(name == "tool42")
@@ -224,28 +226,28 @@ class MessageResponseTest {
 
     @Test
     fun `should return null toolUse if the content does not contain ToolUse`() {
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 Text("bar")
-            ),
-            model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = "claude-3-5-sonnet-20241022"
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 419
                 outputTokens = 86
             }
-        )
+        }
         assert(response.toolUse == null)
     }
 
     @Test
     fun `should return all the toolUses if the content contains multiple ToolUse`() {
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 Text("bar"),
                 ToolUse {
@@ -262,15 +264,15 @@ class MessageResponseTest {
                         put("foo", JsonPrimitive("bar"))
                     }
                 }
-            ),
-            model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = "claude-3-5-sonnet-20241022"
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 419
                 outputTokens = 86
             }
-        )
+        }
         response.toolUses should {
             have(size == 2)
             have(get(0).id == "42")
@@ -280,20 +282,20 @@ class MessageResponseTest {
 
     @Test
     fun `should return empty toolUses if the content contains no ToolUse`() {
-        val response = MessageResponse(
-            id = "foo",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            id = "foo"
+            role = "assistant"
             content = listOf(
                 Text("bar")
-            ),
-            model = "claude-3-5-sonnet-20241022",
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            model = "claude-3-5-sonnet-20241022"
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 419
                 outputTokens = 86
             }
-        )
+        }
         response should {
             have(toolUses.isEmpty())
         }
@@ -321,7 +323,7 @@ class MessageResponseTest {
                 "output_tokens": 20
               }
             }
-        """
+        """.trimIndent()
 
         // when
         val response = anthropicJson.decodeFromString<Response>(jsonResponse)
@@ -356,7 +358,7 @@ class MessageResponseTest {
                 "output_tokens": 0
               }
             }
-        """
+        """.trimIndent()
 
         // when
         val response = anthropicJson.decodeFromString<Response>(jsonResponse)
@@ -394,7 +396,7 @@ class MessageResponseTest {
                 "output_tokens": 0
               }
             }
-        """
+        """.trimIndent()
 
         // when
         val response = anthropicJson.decodeFromString<Response>(jsonResponse)
@@ -433,7 +435,7 @@ class MessageResponseTest {
                 "output_tokens": 20
               }
             }
-        """
+        """.trimIndent()
 
         // when
         val response = anthropicJson.decodeFromString<Response>(jsonResponse)
@@ -463,7 +465,7 @@ class MessageResponseTest {
                 "output_tokens": 20
               }
             }
-        """
+        """.trimIndent()
 
         // when
         val response = anthropicJson.decodeFromString<Response>(jsonResponse)
@@ -491,23 +493,23 @@ class MessageResponseTest {
     @Test
     fun `should serialize refusal MessageResponse with stop_details to JSON via toString`() {
         // given
-        val response = MessageResponse(
-            model = "claude-sonnet-4-5-20250929",
-            id = "msg_01Refusal",
-            role = Role.ASSISTANT,
-            content = emptyList(),
-            stopReason = StopReason.Refusal,
-            stopSequence = null,
+        val response = MessageResponse {
+            model = "claude-sonnet-4-5-20250929"
+            id = "msg_01Refusal"
+            role = "assistant"
+            content = emptyList()
+            stopReason = StopReason.Refusal
+            stopSequence = null
             usage = Usage {
                 inputTokens = 100
                 outputTokens = 0
-            },
-            stopDetails = StopDetails(
-                type = "refusal",
-                category = "cyber",
+            }
+            stopDetails = StopDetails {
+                type = "refusal"
+                category = "cyber"
                 explanation = "The request was declined for safety reasons."
-            )
-        )
+            }
+        }
 
         // when
         val json = response.toString()
@@ -536,37 +538,37 @@ class MessageResponseTest {
 
     @Test
     fun `should serialize complex MessageResponse with WebFetch content to JSON via toString`() {
-        val response = MessageResponse(
-            model = "claude-sonnet-4-5-20250929",
-            id = "msg_01WebFetchTest123",
-            role = Role.ASSISTANT,
+        val response = MessageResponse {
+            model = "claude-sonnet-4-5-20250929"
+            id = "msg_01WebFetchTest123"
+            role = "assistant"
             content = listOf(
                 Text("I'll fetch that information for you."),
                 WebFetchServerToolUse {
                     id = "toolu_webfetch_123"
-                    input = WebFetch.Input(url = "https://www.anthropic.com")
+                    input = WebFetch.Input { url = "https://www.anthropic.com" }
                 },
                 WebFetchToolResult {
                     toolUseId = "toolu_webfetch_123"
-                    content = WebFetchToolResult.Result(
-                        url = "https://www.anthropic.com",
-                        retrievedAt = Instant.parse("2025-10-17T15:22:49.286000+00:00"),
+                    content = WebFetchToolResult.Result {
+                        url = "https://www.anthropic.com"
+                        retrievedAt = Instant.parse("2025-10-17T15:22:49.286000+00:00")
                         content = Document {
                             title = "Anthropic"
                             source = Source.Text {
                                 data = "Welcome to Anthropic"
                             }
                         }
-                    )
+                    }
                 }
-            ),
-            stopReason = StopReason.EndTurn,
-            stopSequence = null,
+            )
+            stopReason = StopReason.EndTurn
+            stopSequence = null
             usage = Usage {
                 inputTokens = 512
                 outputTokens = 128
             }
-        )
+        }
 
         response.toString() sameAs /* language=json */ """
             {
