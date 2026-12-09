@@ -19,7 +19,7 @@ package com.xemantic.ai.anthropic.tool
 import com.xemantic.ai.anthropic.message.Message
 import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.test.testAnthropic
-import com.xemantic.ai.tool.schema.meta.Description
+import com.xemantic.json.schema.annotation.Description
 import kotlinx.coroutines.test.runTest
 import java.sql.Connection
 import javax.sql.DataSource

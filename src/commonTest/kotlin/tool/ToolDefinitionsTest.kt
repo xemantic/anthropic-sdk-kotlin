@@ -17,7 +17,12 @@
 package com.xemantic.ai.anthropic.tool
 
 import com.xemantic.ai.anthropic.cache.CacheControl
-import com.xemantic.ai.tool.schema.meta.Description
+import com.xemantic.ai.anthropic.json.anthropicJson
+import com.xemantic.json.schema.annotation.Description
+import com.xemantic.json.schema.annotation.MaxLength
+import com.xemantic.json.schema.llm.ToolSchemaProfile
+import com.xemantic.json.schema.llm.adaptedTo
+import com.xemantic.json.schema.llm.toolDefinitionOf
 import com.xemantic.kotlin.test.be
 import com.xemantic.kotlin.test.have
 import com.xemantic.kotlin.test.sameAsJson
@@ -135,6 +140,56 @@ class ToolDefinitionsTest {
                 }
             """.trimIndent()
         }
+    }
+
+    @Serializable
+    @SerialName("search_flights")
+    @Description("Searches for flights")
+    class SearchFlights(
+        @MaxLength(3)
+        val destination: String,
+        val maxPrice: Int? = null
+    )
+
+    @Test
+    fun `should create a strict tool from a tool definition adapted to Claude strict profile`() {
+        // given
+        val definition = toolSchemaGenerator
+            .toolDefinitionOf<SearchFlights>()
+            .adaptedTo(ToolSchemaProfile.CLAUDE_STRICT)
+
+        // when
+        val tool = Tool(definition)
+
+        // then
+        tool should {
+            have(name == "search_flights")
+            have(description == "Searches for flights")
+            have(strict == true)
+        }
+        anthropicJson.encodeToString<Tool>(tool) sameAsJson """
+            {
+              "name": "search_flights",
+              "description": "Searches for flights",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "destination": {
+                    "type": "string",
+                    "description": "maximum length: 3"
+                  },
+                  "maxPrice": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "destination"
+                ]
+              },
+              "strict": true
+            }
+        """.trimIndent()
     }
 
     class NonSerializableTool

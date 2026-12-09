@@ -242,7 +242,7 @@ kotlin {
 
         commonMain {
             dependencies {
-                api(libs.xemantic.ai.tool.schema)
+                api(libs.xemantic.json.schema.llm) // brings the schema model, the annotations and the generator
                 api(libs.xemantic.ai.money)
                 api(libs.xemantic.ai.file.magic)
                 api(libs.xemantic.kotlin.core)

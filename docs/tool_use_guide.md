@@ -89,7 +89,7 @@ fun main() = runBlocking {
 
 ## Understanding Tool Schema
 
-The SDK automatically generates JSON Schema from your Kotlin classes using [xemantic-ai-tool-schema](https://github.com/xemantic/xemantic-ai-tool-schema):
+The SDK automatically generates JSON Schema from your Kotlin classes using [xemantic-json-schema](https://github.com/xemantic/xemantic-json-schema):
 
 ```kotlin
 val tool = Tool<Sonnet>()
@@ -97,6 +97,8 @@ println(tool) // Prints the JSON Schema sent to Claude
 ```
 
 This schema tells Claude exactly what data structure to return.
+
+The annotations describing the class, like `@Description`, `@Pattern` or `@Min`, come from the `com.xemantic.json.schema.annotation` package.
 
 ## Tools that Execute: The Weather Example
 
@@ -199,12 +201,12 @@ Tool<GetWeather>(name = "get_weather") // explicitly set name
 - **Best practice**: Always use `@SerialName` or explicit `name` parameter for consistent, portable tool names
 - **Priority**: Explicit `name` parameter > `@SerialName` annotation > implicit class name
 - **Implicit naming**: Uses fully qualified class name (e.g., `com.example.GetWeather`), but behavior varies by platform
-- **Name normalization**: All names are normalized before sending to Claude:
+- **Name normalization**: The name of a class is normalized before sending to Claude:
   - Trailing `$` characters removed
-  - `.` (dot) and `$` (dollar) characters replaced with `_` (underscore)
-  - Truncated to maximum 64 characters
+  - Any character other than a letter, a digit, `_` or `-` replaced with `_` (underscore)
+  - A name longer than 64 characters fails with an `IllegalArgumentException`, instead of being truncated — use `@SerialName` or the `name` parameter
 
-See [NormalizedToolNameTest.kt](../src/commonTest/kotlin/tool/NormalizedToolNameTest.kt) for examples.
+The name of the tool of a class is returned by `toolNameOf<GetWeather>()` of xemantic-json-schema.
 
 ## Toolbox: Managing Multiple Tools
 
@@ -622,6 +624,20 @@ val tool = Tool<GetWeather> {
 
 This enables prompt caching for tools, reducing costs for repeated tool definitions.
 
+## Advanced: Strict Tool Use
+
+With `strict` set, the API guarantees the input of the tool to be valid against its schema, but it accepts only a subset of JSON Schema. Define the tool with `toolDefinitionOf` of xemantic-json-schema, and adapt it to the `CLAUDE_STRICT` profile, which rewrites the schema and sets the `strict` flag together:
+
+```kotlin
+val tool = Tool(
+    toolSchemaGenerator
+        .toolDefinitionOf<GetWeather>()
+        .adaptedTo(ToolSchemaProfile.CLAUDE_STRICT)
+)
+```
+
+The adaptation fails with an `IllegalArgumentException` if the schema cannot be expressed in the strict mode, e.g. for a property of the `Map` type.
+
 ## Built-in Tools
 
 Anthropic provides special built-in tools for computer control (requires Beta access):
@@ -738,6 +754,7 @@ For more sophisticated examples across different platforms, see [anthropic-sdk-k
 Key types and functions:
 
 - `Tool<T>()` – Create a tool from a data class
+- `Tool(toolDefinition)` – Create a tool from a `ToolDefinition`, e.g. a strict one
 - `Toolbox { }` – Container for tools and their execution logic
 - `response.useTools(toolbox)` – Execute tools and return results
 - `response.toolUseInput<T>()` – Extract structured output

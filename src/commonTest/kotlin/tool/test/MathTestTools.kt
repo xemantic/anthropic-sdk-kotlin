@@ -16,7 +16,7 @@
 
 package com.xemantic.ai.anthropic.tool.test
 
-import com.xemantic.ai.tool.schema.meta.Description
+import com.xemantic.json.schema.annotation.Description
 import kotlinx.serialization.SerialName
 
 /*

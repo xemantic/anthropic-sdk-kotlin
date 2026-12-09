@@ -27,7 +27,7 @@ import kotlin.test.Test
 class DefaultToolSerializationTest {
 
     @Test
-    fun `should keep eager_input_streaming and defer_loading of a tool`() {
+    fun `should keep strict and eager_input_streaming and defer_loading of a tool`() {
         // given
         val json = """
             {
@@ -44,6 +44,7 @@ class DefaultToolSerializationTest {
                   "city"
                 ]
               },
+              "strict": true,
               "eager_input_streaming": true,
               "defer_loading": true
             }
@@ -56,6 +57,7 @@ class DefaultToolSerializationTest {
         tool should {
             be<DefaultTool>()
             have(name == "get_weather")
+            have(strict == true)
             have(eagerInputStreaming == true)
             have(deferLoading == true)
             have(additionalProperties == null)
@@ -70,7 +72,7 @@ class DefaultToolSerializationTest {
             {
               "name": "get_weather",
               "type": "custom",
-              "strict": true
+              "future_property": true
             }
         """.trimIndent()
 
@@ -84,7 +86,7 @@ class DefaultToolSerializationTest {
             have(
                 additionalProperties == mapOf(
                     "type" to JsonPrimitive("custom"),
-                    "strict" to JsonPrimitive(true)
+                    "future_property" to JsonPrimitive(true)
                 )
             )
         }

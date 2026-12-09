@@ -260,7 +260,7 @@ Without step 2, the JVM, Native and Node-based JS/wasmJs tests pass while the br
 
 API dependencies (will be provided as transitive dependencies of `anthropic-sdk-kotlin`):
 
-* [xemantic-ai-tool-schema](https://github.com/xemantic/xemantic-ai-tool-schema)
+* [xemantic-json-schema](https://github.com/xemantic/xemantic-json-schema)
 * [xemantic-ai-money](https://github.com/xemantic/xemantic-ai-money)
 * [xemantic-kotlin-core](https://github.com/xemantic/xemantic-kotlin-core)
 
