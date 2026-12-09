@@ -27,7 +27,12 @@ public class JavaAnthropicTest {
 
     @Test
     public void shouldSendMessage() {
-        var anthropic = JavaAnthropic.create();
+        // given
+        var anthropic = JavaAnthropic.create(config -> {
+            config.defaultModel(Model.Companion.getCLAUDE_HAIKU_4_5_20251001());
+        });
+
+        // when
         var response = anthropic.messages.createBlocking(builder -> {
             builder.setMessages(List.of(
                     message($ -> {
@@ -35,6 +40,8 @@ public class JavaAnthropicTest {
                     })
             ));
         });
+
+        // then
         System.out.println(response);
     }
 
