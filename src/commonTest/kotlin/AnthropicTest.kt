@@ -16,21 +16,20 @@
 
 package com.xemantic.ai.anthropic
 
-import com.xemantic.ai.anthropic.message.model
-import com.xemantic.ai.anthropic.message.system
 import com.xemantic.ai.anthropic.content.Text
+import com.xemantic.ai.anthropic.content.unaryPlus
 import com.xemantic.ai.anthropic.cost.AnthropicPricing
 import com.xemantic.ai.anthropic.cost.Rates
 import com.xemantic.ai.anthropic.error.AnthropicApiException
 import com.xemantic.ai.anthropic.json.anthropicJson
-import com.xemantic.ai.anthropic.message.MessageRequest
-import com.xemantic.ai.anthropic.message.MessageRequestBuilder
-import com.xemantic.ai.anthropic.message.StopReason
-import com.xemantic.ai.anthropic.content.unaryPlus
+import com.xemantic.ai.anthropic.message.*
 import com.xemantic.ai.anthropic.test.testAnthropic
 import com.xemantic.ai.money.Money
 import com.xemantic.ai.money.ZERO
-import com.xemantic.kotlin.test.*
+import com.xemantic.kotlin.test.assert
+import com.xemantic.kotlin.test.be
+import com.xemantic.kotlin.test.have
+import com.xemantic.kotlin.test.should
 import io.ktor.client.*
 import io.ktor.client.engine.*
 import io.ktor.client.engine.mock.*
@@ -1113,6 +1112,7 @@ class AnthropicTest {
         var apiKeyHeader: String? = null
         val anthropic = Anthropic {
             apiKey = null
+            defaultModel(Model.CLAUDE_HAIKU_4_5_20251001)
             httpClient = HttpClient(MockEngine { request ->
                 apiKeyHeader = request.headers["Authorization"]
                 respondMessage()
